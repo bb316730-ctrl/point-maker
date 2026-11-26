@@ -23,8 +23,15 @@ async function saveFile(o){const blob=o.data instanceof Blob?o.data:new Blob([o.
 if(C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins.Filesystem){const data=await b64(blob),w=await C.Plugins.Filesystem.writeFile({path:o.filename,data,directory:"CACHE"});await C.Plugins.Share.share({title:o.filename,url:w.uri});return{status:"saved"}}
 const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=o.filename;document.body.appendChild(a);a.click();a.remove();return{status:"saved"}}
 window.claude={use:async n=>n=="sample"?{json,limits:async()=>({images:true})}:n=="downloads"?{save:saveFile}:null};
-window.addEventListener("DOMContentLoaded",()=>{const b=document.createElement("button");b.textContent="🔑 AI key";b.style.cssText="position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:99;padding:10px 14px;border-radius:12px;border:1px solid #888;background:#2563eb;color:#fff;font-size:14px";
-b.onclick=()=>{const v=prompt("Paste your free Gemini API key (starts with AIza or AQ.) or an Anthropic key. Stored only on this phone.",localStorage.getItem(KEY)||"");if(v!==null)localStorage.setItem(KEY,v.trim())};document.body.appendChild(b)})})();
+window.addEventListener("DOMContentLoaded",()=>{const b=document.createElement("button");b.style.cssText="position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:99;padding:10px 14px;border-radius:12px;border:1px solid #888;background:#2563eb;color:#fff;font-size:14px";
+const lab=()=>{b.textContent=(localStorage.getItem(KEY)||"").trim()?"✅ AI key saved":"🔑 AI key"};lab();
+b.onclick=async()=>{const old=(localStorage.getItem(KEY)||"").trim();
+if(old&&!confirm("A key is already saved (ends ..."+old.slice(-4)+").\n\nTap OK to replace it, or Cancel to keep it."))return;
+const v=prompt("Paste your free Gemini API key (starts with AIza or AQ.) or an Anthropic key. Stored only on this phone.","");
+if(v===null)return;const k=v.trim();if(!k){alert("Nothing was pasted, so your key was not changed.");return}
+localStorage.setItem(KEY,k);lab();alert("Key saved (ends ..."+k.slice(-4)+"). Testing it now…");
+try{await window.claude.use("sample").then(sm=>sm.json('Return exactly this JSON: {"ok":true}',{}));alert("✅ The key works.")}catch(e){alert("⚠ The key is saved but the test failed: "+e.message)}};
+document.body.appendChild(b)})})();
 </script>
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Montserrat:wght@700;800&family=Orbitron:wght@700;900&family=Oswald:wght@600;700&family=Rajdhani:wght@600;700&family=Teko:wght@500;600&display=swap">
