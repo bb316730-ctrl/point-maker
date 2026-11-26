@@ -2,6 +2,10 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Esports Point Maker</title>
+<meta name="theme-color" content="#0b1020">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<script>if("serviceWorker" in navigator&&/^https?:/.test(location.protocol))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
 <script>
 (function(){if(window.claude)return;
 const KEY="pm_ai_key",b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(",")[1]);f.readAsDataURL(b)});
@@ -23,7 +27,7 @@ async function saveFile(o){const blob=o.data instanceof Blob?o.data:new Blob([o.
 if(C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins.Filesystem){const data=await b64(blob),w=await C.Plugins.Filesystem.writeFile({path:o.filename,data,directory:"CACHE"});await C.Plugins.Share.share({title:o.filename,url:w.uri});return{status:"saved"}}
 const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=o.filename;document.body.appendChild(a);a.click();a.remove();return{status:"saved"}}
 window.claude={use:async n=>n=="sample"?{json,limits:async()=>({images:true})}:n=="downloads"?{save:saveFile}:null};
-window.addEventListener("DOMContentLoaded",()=>{const b=document.createElement("button");b.style.cssText="position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:99;padding:10px 14px;border-radius:12px;border:1px solid #888;background:#2563eb;color:#fff;font-size:14px";
+window.addEventListener("DOMContentLoaded",()=>{const b=document.createElement("button");b.style.cssText="position:fixed;right:10px;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:99;padding:10px 14px;border-radius:12px;border:1px solid #888;background:#2563eb;color:#fff;font-size:14px";
 const lab=()=>{b.textContent=(localStorage.getItem(KEY)||"").trim()?"✅ AI key saved":"🔑 AI key"};lab();
 b.onclick=async()=>{const old=(localStorage.getItem(KEY)||"").trim();
 if(old&&!confirm("A key is already saved (ends ..."+old.slice(-4)+").\n\nTap OK to replace it, or Cancel to keep it."))return;
@@ -33,7 +37,6 @@ localStorage.setItem(KEY,k);lab();alert("Key saved (ends ..."+k.slice(-4)+"). Te
 try{await window.claude.use("sample").then(sm=>sm.json('Return exactly this JSON: {"ok":true}',{}));alert("✅ The key works.")}catch(e){alert("⚠ The key is saved but the test failed: "+e.message)}};
 document.body.appendChild(b)})})();
 </script>
-
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Montserrat:wght@700;800&family=Orbitron:wght@700;900&family=Oswald:wght@600;700&family=Rajdhani:wght@600;700&family=Teko:wght@500;600&display=swap">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f5fb;--card:#fff;--tx:#111827;--mu:#6b7280;--ac:#2563eb;--bd:#d9deea}
@@ -53,7 +56,25 @@ input,select,textarea{background:var(--bg);color:var(--tx);border:1px solid var(
 label{font-size:12px;color:var(--mu)}
 img{width:100%;border-radius:10px;display:block}
 .hint{color:var(--mu);font-size:13px;margin:6px 0}
-</style></head><body>
+</style><style>
+:root{--r:14px}
+body{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px));background:radial-gradient(1000px 420px at 50% -8%,rgba(99,102,241,.22),transparent),var(--bg);font-family:Rajdhani,system-ui,sans-serif;font-size:16px;-webkit-tap-highlight-color:transparent}
+h1{font-size:25px;letter-spacing:.6px;margin:2px 0 12px;background:linear-gradient(90deg,#60a5fa,#c084fc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tabs{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:50;display:flex;gap:4px;padding:6px;margin:0;border-radius:20px;background:color-mix(in srgb,var(--card) 84%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--bd);box-shadow:0 10px 30px rgba(0,0,0,.35);overflow:visible}
+.tabs button{flex:1;border:0;background:transparent;border-radius:14px;padding:12px 4px;font-weight:700;font-size:15px;transition:background .2s,box-shadow .2s,transform .12s}
+.tabs button:active{transform:scale(.95)}
+.tabs button.on{background:linear-gradient(135deg,var(--ac),#7c3aed);color:#fff;box-shadow:0 4px 14px rgba(99,102,241,.5)}
+.card{border-radius:var(--r);box-shadow:0 6px 22px rgba(0,0,0,.16);animation:pmup .28s ease both}
+@keyframes pmup{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.btn{border-radius:12px;font-weight:700;font-size:15px;transition:transform .12s,filter .2s}
+.btn:active{transform:scale(.96)}.btn:hover{filter:brightness(1.1)}
+.btn.p{background:linear-gradient(135deg,var(--ac),#7c3aed);border:0;box-shadow:0 4px 14px rgba(99,102,241,.4)}
+input,select,textarea{border-radius:10px;transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ac);box-shadow:0 0 0 3px rgba(99,102,241,.28)}
+img#im{box-shadow:0 14px 44px rgba(0,0,0,.5);border-radius:12px;animation:pmup .35s ease both}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head><body>
 <h1>🎮 Esports Point Maker</h1>
 <div class="tabs" id="tabs"></div>
 <div id="view"></div>
@@ -214,7 +235,7 @@ let f=fs*1.05;x.font="800 "+f+"px "+FF;while(x.measureText(t.name).width>c.bw*W/
 x.font="800 "+fs+"px "+FF;[[t.b,c.wx],[t.pp,c.px],[t.k,c.kx],[t.tot,c.ox]].forEach(a=>x.fillText(two(a[0]),a[1]*W/100,y))});
 x.font="700 "+fs*.85+"px "+FF;if(S.ig)x.fillText(S.ig,20*W/100,87.5*H/100);if(S.wa)x.fillText(S.wa,62.7*W/100,87.5*H/100)}
 try{const d=localStorage.getItem("pmtpl");if(d)ld(d,i=>{UT=i;if(tab=="out"&&S.tm=="up")go()})}catch(e){}
-let PI=null,FI=0,_dt;const drawSoon=()=>{clearTimeout(_dt);_dt=setTimeout(draw,80)};
+let PI=null,FI=0,_dt,OGC=null;const drawSoon=()=>{clearTimeout(_dt);_dt=setTimeout(draw,80)};
 function slc(l,k,mn,mx,st){return `<label>${l}: <span id="c_${k}">${S.cvo[k]}</span></label><input type="range" min="${mn}" max="${mx}" step="${st}" value="${S.cvo[k]}" oninput="S.cvo['${k}']=+this.value;document.getElementById('c_${k}').textContent=this.value;save();drawSoon()">`}
 function cvUI(){let h='<div class="hint">Upload a finished poster. AI finds the text boxes, the app paints over the old text and writes your standings. Always check the preview before saving.</div><div class="row"><input type="file" accept="image/*" onchange="pickPost(this)"><button class="btn" onclick="clrPost()">Clear</button></div>';
 if(!PI)return h+'<div class="hint">No poster uploaded yet.</div>';
@@ -241,7 +262,7 @@ function avgPx(og,xa,xb,Y,W){let r=0,g=0,b=0,n=0;for(let X=xa;X<=xb;X++){const x
 function cvDraw(cvO,K){K=K||1;const cv=document.getElementById("cv"),im=document.getElementById("im");if(!cv)return;const nc=cvO?document.createElement("canvas"):cv,x=nc.getContext("2d");
 if(!PI){cv.width=1080;cv.height=500;x.fillStyle="#111827";x.fillRect(0,0,1080,500);x.fillStyle="#fff";x.textAlign="center";x.textBaseline="middle";x.font="700 40px "+FF;x.fillText("Upload a finished poster above",540,250);im.src=cv.toDataURL("image/png");return}
 nc.width=PI.width;nc.height=PI.height;const W=PI.width,H=PI.height;x.drawImage(PI,0,0);
-const og=x.getImageData(0,0,W,H),d=calc(),o=S.cvo,ops=[];
+if(!OGC||OGC.p!==PI)OGC={p:PI,d:x.getImageData(0,0,W,H)};const og=OGC.d,d=calc(),o=S.cvo,ops=[];
 S.fl.forEach(f=>{const t=d[f.rank-1];if(!t)return;if(f.key=="logo"&&!S.lg)return;const h0=f.h/100*H,pad=h0*o.pad,x0=Math.max(4,Math.floor(f.x/100*W-pad)),x1=Math.min(W-5,Math.ceil((f.x+f.w)/100*W+pad)),y0=Math.max(0,Math.floor(f.y/100*H-pad*.6)),y1=Math.min(H-1,Math.ceil((f.y+f.h)/100*H+pad*.6));
 if(x1<=x0+2||y1<=y0)return;const bw=x1-x0+1,bh=y1-y0+1,out=x.createImageData(bw,bh),df=new Float32Array(bw*bh);let mx=0;
 for(let yy=0;yy<bh;yy++){const Y=y0+yy,L=avgPx(og,x0-3,x0-1,Y,W),R=avgPx(og,x1+1,x1+3,Y,W);
