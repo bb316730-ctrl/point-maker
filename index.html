@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Esports Point Maker</title>
+<script>
+(function(){if(window.claude)return;
+const KEY="pm_ai_key",b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(",")[1]);f.readAsDataURL(b)});
+async function json(prompt,o){const key=localStorage.getItem(KEY);if(!key)throw new Error("Add your API key first (tap the 🔑 button)");
+const content=[];for(const im of (o&&o.images)||[]){content.push({type:"image",source:{type:"base64",media_type:im.type||"image/png",data:await b64(im)}})}
+content.push({type:"text",text:prompt+"\n\nReturn only valid JSON. No explanations and no markdown."});
+const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:"claude-sonnet-5-5",max_tokens:4000,messages:[{role:"user",content}]})});
+if(!r.ok)throw new Error("AI error "+r.status);const d=await r.json();
+let t=(d.content||[]).map(c=>c.text||"").join("").trim().replace(/^```(?:json)?/i,"").replace(/```\s*$/,"").trim();return JSON.parse(t)}
+async function saveFile(o){const blob=o.data instanceof Blob?o.data:new Blob([o.data]),C=window.Capacitor;
+if(C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins.Filesystem){const data=await b64(blob),w=await C.Plugins.Filesystem.writeFile({path:o.filename,data,directory:"CACHE"});await C.Plugins.Share.share({title:o.filename,url:w.uri});return{status:"saved"}}
+const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=o.filename;document.body.appendChild(a);a.click();a.remove();return{status:"saved"}}
+window.claude={use:async n=>n=="sample"?{json,limits:async()=>({images:true})}:n=="downloads"?{save:saveFile}:null};
+window.addEventListener("DOMContentLoaded",()=>{const b=document.createElement("button");b.textContent="🔑 AI key";b.style.cssText="position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:99;padding:10px 14px;border-radius:12px;border:1px solid #888;background:#2563eb;color:#fff;font-size:14px";
+b.onclick=()=>{const v=prompt("Paste your Anthropic API key (stored only on this phone)",localStorage.getItem(KEY)||"");if(v!==null)localStorage.setItem(KEY,v.trim())};document.body.appendChild(b)})})();
+</script>
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Montserrat:wght@700;800&family=Orbitron:wght@700;900&family=Oswald:wght@600;700&family=Rajdhani:wght@600;700&family=Teko:wght@500;600&display=swap">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f5fb;--card:#fff;--tx:#111827;--mu:#6b7280;--ac:#2563eb;--bd:#d9deea}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1020;--card:#151c33;--tx:#eef2ff;--mu:#94a3b8;--ac:#3b82f6;--bd:#27304d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b1020;--card:#151c33;--tx:#eef2ff;--mu:#94a3b8;--ac:#3b82f6;--bd:#27304d;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px system-ui,sans-serif;padding:12px}
+h1{font-size:20px;margin:4px 0 10px}
+.tabs{display:flex;gap:6px;margin-bottom:10px;overflow-x:auto}
+.tabs button,.btn{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:9px 13px;font-size:14px;white-space:nowrap}
+.tabs button.on,.btn.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;margin-bottom:10px}
+input,select,textarea{background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px;font-size:15px;width:100%}
+.row{display:flex;gap:6px;align-items:center;margin-bottom:6px}.row>span{width:26px;color:var(--mu);font-size:13px}
+.n{width:70px;flex:none;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+label{font-size:12px;color:var(--mu)}
+img{width:100%;border-radius:10px;display:block}
+.hint{color:var(--mu);font-size:13px;margin:6px 0}
+</style></head><body>
+<h1>🎮 Esports Point Maker</h1>
+<div class="tabs" id="tabs"></div>
+<div id="view"></div>
+<script>
+const DEF={teams:["INDUS EMPIRE","TS ESPORTS","Iron Claws","Team Vortex","THE EXALAMTRY","TEAM SILEENT","UltraWarriors","Akz esports","KatilV2","NXG ESPORTS","KEYVEX E-SPORTS","H2K ESPORT"],
+pts:[12,9,8,7,6,5,4,3,2,1,0,0],kp:1,cur:0,tpl:0,title:"PER MATCH",org:"XIT E-SPORTS",
+matches:[{p:[11,7,6,4,1,12,4,8,2,10,3,9],k:[5,9,4,9,20,0,18,7,4,0,0,7]}]};
+let S;try{S=JSON.parse(localStorage.getItem("pm1"))||DEF}catch(e){S=DEF}
+const save=()=>{try{localStorage.setItem("pm1",JSON.stringify(S))}catch(e){}};
+const CAL0={rows:13,top:31,bot:83.2,rx:6.3,tx:37,bw:44,wx:66,px:73.9,kx:81.8,ox:92.4,fs:3.4,dark:1,lx:10,ls:0};
+S.cal=Object.assign({},CAL0,S.cal||{});S.tm=S.tm||"b";S.fl=S.fl||[];S.dq=S.dq==null?7680:S.dq;S.font=S.font||"auto";S.cvo=Object.assign({pad:.2,fs:1,col:"auto",box:0,pfx:1},S.cvo||{});S.ig=S.ig||"";S.wa=S.wa||"";
+const TPL=[{n:"XIT Blue",a:"#0a1a5c",b:"#1d4ed8",c:"#38bdf8",r:"#e5e7eb",t:"#fff"},
+{n:"Red Fury",a:"#1a0505",b:"#b91c1c",c:"#fb7185",r:"#fde2e2",t:"#fff"},
+{n:"Gold Dark",a:"#0b0b0b",b:"#a16207",c:"#fbbf24",r:"#fef3c7",t:"#fff"},
+{n:"Toxic Green",a:"#03150b",b:"#15803d",c:"#4ade80",r:"#dcfce7",t:"#fff"},
+{n:"Purple Overall (Top 3)",a:"#2e1065",b:"#7e22ce",c:"#e879f9",r:"#fff",t:"#fff",hero:1},
+{n:"Purple Neon",a:"#12062b",b:"#6d28d9",c:"#c084fc",r:"#ede9fe",t:"#fff"}];
+let tab="match";
+const TABS={teams:"Teams",pts:"Points",match:"Match",out:"Standings"};
+function calc(){const r=S.teams.map((name,i)=>{let m=0,b=0,k=0,pp=0,last=99;
+S.matches.forEach(x=>{const p=+x.p[i]||0;if(p>0){m++;if(p==1)b++;pp+=+S.pts[p-1]||0;last=p}k+=+x.k[i]||0});
+return{slot:i+1,name,m,b,k:k*S.kp,pp,tot:pp+k*S.kp,last}});
+return r.sort((a,b)=>b.tot-a.tot||b.b-a.b||b.k-a.k||a.last-b.last)}
+const two=n=>String(n).padStart(2,"0");
+function head(){document.getElementById("tabs").innerHTML=Object.entries(TABS).map(([k,v])=>`<button class="${k==tab?"on":""}" onclick="tab='${k}';go()">${v}</button>`).join("")}
+function go(){head();setTimeout(()=>{if(tab=="teams")lgList()},0);const v=document.getElementById("view");
+if(tab=="teams")v.innerHTML=`<div class="card"><b>✨ AI import slot list</b><div class="hint">Upload the slot list image or paste the text. Teams get replaced and matches reset.</div><textarea id="sl" rows="4" placeholder="1.INDUS EMPIRE&#10;2.TS ESPORTS"></textarea><div class="row" style="margin-top:6px"><input type="file" id="sf" accept="image/*"><button class="btn p" onclick="imp()">Import</button></div><div class="hint" id="ist"></div></div><div class="card"><label style="display:block"><input type="checkbox" style="width:auto" ${S.lg?"checked":""} onchange="S.lg=this.checked;save();go()"> 🛡 Use team logos</label>${S.lg?'<div class="hint">Upload all logos at once. File names like "HF LION.png" help the matching. AI also reads text inside logos.</div><input type="file" id="lgf" accept="image/*" multiple><div class="row" style="margin-top:6px"><button class="btn p" onclick="lgMatch()">Match logos to teams</button><button class="btn" onclick="lgOrder()">Fill rest in slot order</button></div><div class="hint" id="lgs"></div><div id="lgl"></div>':''}</div><div class="card"><label>Organizer</label><input value="${S.org}" onchange="S.org=this.value;save()"><div class="hint">Team names (slot list)</div>`+
+S.teams.map((t,i)=>`<div class="row"><span>${two(i+1)}</span><input value="${t}" onchange="S.teams[${i}]=this.value;save()"></div>`).join("")+
+`<button class="btn" onclick="S.teams.push('Team '+(S.teams.length+1));S.pts.push(0);S.matches.forEach(m=>{m.p.push(0);m.k.push(0)});save();go()">+ Add team</button> <button class="btn" onclick="if(S.teams.length>2){S.teams.pop();S.pts.pop();S.matches.forEach(m=>{m.p.pop();m.k.pop()});save();go()}">− Remove last</button></div>`;
+if(tab=="pts")v.innerHTML=`<div class="card"><label>Points per kill</label><input type="number" value="${S.kp}" onchange="S.kp=+this.value;save()"><div class="hint">Placement points</div><div class="grid">`+
+S.teams.map((_,i)=>`<div><label>#${i+1}</label><input type="number" value="${S.pts[i]||0}" onchange="S.pts[${i}]=+this.value;save()"></div>`).join("")+
+`</div><div class="hint">Tie breaker: 1) Booyahs 2) Kill points 3) Latest match placement</div></div>`;
+if(tab=="match"){const m=S.matches[S.cur];
+v.innerHTML=`<div class="card"><b>⚡ Auto calculate</b><div class="hint">1) Lobby screenshots (team slots with player names), optional but more accurate</div><input type="file" id="lb" accept="image/*" multiple><div class="hint">2) Post-match result screenshots (all scrolled parts)</div><div class="row"><input type="file" id="ss" accept="image/*" multiple><button class="btn p" onclick="readSS()">Calculate</button></div><div class="hint" id="sst"></div><div id="rv"></div><div id="fxbox" style="display:none;margin-top:10px;border-top:1px solid var(--bd);padding-top:10px"><b>🛠 Fix mistakes</b><div class="hint">Upload the missing screenshot, then tap how to read it:</div><input type="file" id="fx" accept="image/*" multiple><div class="row" style="margin-top:6px"><button class="btn" onclick="fixAdd('res')">Add as result</button><button class="btn" onclick="fixAdd('lob')">Add as lobby</button></div><div class="hint">Or type corrections, one per line:<br>9 4+2+0+1 (place, then 4 players' kills)<br>9 7 (place, total kills)<br>L11: name1, name2, name3, name4 (lobby slot)</div><textarea id="fxt" rows="3"></textarea><button class="btn p" style="margin-top:6px" onclick="fixText()">Apply text</button><div class="hint" id="fxs" style="font-weight:600"></div></div></div><div class="card"><div class="row"><select onchange="S.cur=+this.value;go()">`+S.matches.map((_,i)=>`<option value="${i}" ${i==S.cur?"selected":""}>Match ${i+1}</option>`).join("")+
+`</select><button class="btn" onclick="S.matches.push({p:S.teams.map(_=>0),k:S.teams.map(_=>0)});S.cur=S.matches.length-1;save();go()">+ Match</button><button class="btn" onclick="if(S.matches.length>1){S.matches.splice(S.cur,1);S.cur=0;save();go()}">Del</button></div>
+<div class="row"><span></span><div style="flex:1"></div><label class="n">Place</label><label class="n">Kills</label></div>`+
+S.teams.map((t,i)=>`<div class="row"><span>${two(i+1)}</span><div style="flex:1;font-size:14px">${t}</div><input class="n" type="number" inputmode="numeric" min="0" value="${m.p[i]||""}" onchange="S.matches[S.cur].p[${i}]=+this.value;save()"><input class="n" type="number" inputmode="numeric" min="0" value="${m.k[i]||""}" onchange="S.matches[S.cur].k[${i}]=+this.value;save()"></div>`).join("")+
+`<div class="hint">Enter each team&rsquo;s final placement and total kills from the result screen.</div></div>`;rv()}
+if(tab=="out"){const up=S.tm=="up",cvm=S.tm=="cv";
+const modeCard='<div class="card"><label>Template mode</label><select onchange="S.tm=this.value;save();go()"><option value="b"'+(up||cvm?"":" selected")+'>Built-in layouts</option><option value="up"'+(up?" selected":"")+'>My uploaded template only</option><option value="cv"'+(cvm?" selected":"")+'>Rewrite a finished poster</option></select>'+(cvm?cvUI():"")+(up?'<div class="hint">Upload your blank template image. The standings are filled into its empty slots and nothing else is drawn.</div><div class="row"><input type="file" accept="image/*" onchange="pickTpl(this)"><button class="btn" onclick="clrTpl()">Clear</button></div>'+(UT?calUI():'<div class="hint">No template uploaded yet.</div>'):'')+'</div>';
+const bi=up||cvm?"":'<div class="card"><b>🖼 Branding</b><div class="hint">Logo (transparent PNG works best)</div><div class="row"><input type="file" accept="image/*" onchange="pickImg(this,\'pmlogo\',800)"><button class="btn" onclick="clr(\'pmlogo\')">Clear</button></div><div class="hint">Background image</div><div class="row"><input type="file" accept="image/*" onchange="pickImg(this,\'pmbg\',1600)"><button class="btn" onclick="clr(\'pmbg\')">Clear</button></div></div><div class="card"><label>Title</label><input value="'+esc(S.title)+'" onchange="S.title=this.value;save();draw()"><div class="hint">Template</div><select onchange="S.tpl=+this.value;save();draw()">'+TPL.map((t,i)=>'<option value="'+i+'"'+(i==S.tpl?" selected":"")+'>'+t.n+'</option>').join("")+'</select></div>';
+const pv='<canvas id="cv" width="1080" height="1350" style="display:none"></canvas><div'+(up||cvm?' style="position:sticky;top:0;z-index:5;background:var(--bg);padding:4px 0"':'')+'><img id="im" alt="standings"'+(up||cvm?' style="width:auto;max-width:100%;max-height:42vh;margin:0 auto"':'')+'></div><div class="row" style="margin-top:6px"><select id="dq" onchange="S.dq=+this.value;save()"><option value="0">Standard (preview size)</option><option value="3840">4K (3840 px)</option><option value="7680">8K (7680 px)</option></select><button class="btn p" onclick="dlPng()">⬇ Download PNG</button></div><div class="hint" id="dls">Text and shapes are redrawn at full size. Uploaded images are enlarged, not made sharper.</div>';
+v.innerHTML=(up||cvm)?pv+modeCard+fontUI():modeCard+bi+fontUI()+pv;{const q=document.getElementById("dq");if(q)q.value=String(S.dq)}if(cvm)fed(FI);draw()}}
+function rr(x,c,X,Y,W,H,R,f){x.beginPath();x.roundRect(X,Y,W,H,R);x.fillStyle=f;x.fill()}
+function draw(cvO,K){K=K||1;setFonts();if(S.tm=="cv"){cvDraw(cvO,K);return}const cv=cvO||document.getElementById("cv"),x=cv.getContext("2d"),T=TPL[S.tpl],UM=S.tm=="up"&&UT,W=UM?UT.width:1080,H=UM?UT.height:1350;cv.width=Math.round(W*K);cv.height=Math.round(H*K);x.setTransform(cv.width/W,0,0,cv.height/H,0,0);x.imageSmoothingQuality="high";if(UM){tplL(x,W,H);if(!cvO)document.getElementById("im").src=cv.toDataURL("image/png");return}
+let g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,T.a);g.addColorStop(.55,T.b);g.addColorStop(1,T.a);x.fillStyle=g;x.fillRect(0,0,W,H);
+let rg=x.createRadialGradient(W/2,300,20,W/2,300,700);rg.addColorStop(0,T.c+"55");rg.addColorStop(1,"transparent");x.fillStyle=rg;x.fillRect(0,0,W,H);
+bgL(x,T,W,H);if(T.hero)heroL(x,T,W,H);else stdL(x,T,W,H);if(!cvO)document.getElementById("im").src=cv.toDataURL("image/png");return
+x.textBaseline="middle";x.textAlign="left";x.fillStyle=T.t;x.font="900 64px "+FT;x.fillText(S.org,60,100);
+x.textAlign="right";x.fillStyle="#fff";x.font="900 76px "+FT;x.fillText(S.title.toUpperCase(),W-60,85);
+x.fillStyle=T.c;x.fillText("STANDINGS",W-60,170);
+const cols=[["RANK",95],["TEAM NAME",190],["MATCH",610],["BOOYAH",715],["KILLS",825],["PLACE",920],["TOTAL",1010]];
+rr(x,0,40,235,W-80,56,12,T.b);x.fillStyle="#fff";x.font="700 22px "+FF;
+cols.forEach(([n,cx],i)=>{x.textAlign=i==1?"left":"center";x.fillText(n,cx,263)});
+const d=calc(),n=d.length,h=Math.min(78,Math.floor((H-400)/n)),y0=310;
+d.forEach((t,i)=>{const y=y0+i*h,top=i<3,rh=h-8;
+rr(x,0,40,y,W-80,rh,12,"#00000044");
+rr(x,0,50,y+4,90,rh-8,10,T.c+(top?"":"99"));
+rr(x,0,200,y+4,370,rh-8,10,top?T.r:"#d1d5dbee");
+x.fillStyle="#fff";x.textAlign="center";x.font="800 32px "+FF;x.fillText(two(i+1),95,y+rh/2);
+x.textAlign="left";x.fillStyle="#111";x.font="800 "+(top?32:28)+"px "+FF;
+let nm=t.name;while(x.measureText(nm).width>340&&nm.length>3)nm=nm.slice(0,-1);x.fillText(nm,216,y+rh/2);
+[[t.m,610],[t.b||"",715],[t.k,825],[t.pp,920],[t.tot,1010]].forEach(([v,cx],j)=>{
+rr(x,0,cx-45,y+4,90,rh-8,10,j==4?T.c:T.b+"cc");x.fillStyle=j==4?"#000":"#fff";x.textAlign="center";x.font="800 30px "+FF;x.fillText(v===""?"":two(v),cx,y+rh/2)})});
+x.fillStyle="#ffffffaa";x.textAlign="center";x.font="600 22px "+FF;x.fillText(S.org+"  •  Per kill "+S.kp+" pt  •  Tie: Booyah › Kills › Last placement",W/2,H-45);
+document.getElementById("im").src=cv.toDataURL("image/png")}
+function setTeams(n){S.teams=n;while(S.pts.length<n.length)S.pts.push(0);S.pts=S.pts.slice(0,n.length);S.matches=[{p:n.map(_=>0),k:n.map(_=>0)}];S.cur=0;save();lgRestore();go()}
+async function imp(){const st=document.getElementById("ist"),txt=document.getElementById("sl").value.trim(),f=document.getElementById("sf").files[0];
+if(!txt&&!f){st.textContent="Add an image or paste text first.";return}
+st.textContent="Reading with AI…";let names=null;
+try{const sm=await window.claude.use("sample");
+if(sm){const o={};if(f){if((await sm.limits()).images)o.images=[f]}
+if(txt||o.images){names=await sm.json("Extract the team slot list. Return ONLY a JSON array of team name strings in slot order, without slot numbers or emojis, keeping original spelling and casing."+(txt?"\n\n"+txt:""),o)}}}catch(e){}
+if(!Array.isArray(names)||!names.length){if(!txt){st.textContent="AI could not read the image here. Paste the text instead.";return}
+names=txt.split(/\n/).map(l=>l.replace(/^[^\w]*\d+\s*[.)\-:]*\s*/,"").trim()).filter(Boolean)}
+names=names.map(x=>String(x).replace(/^\s*\d+\s*[.)\-:]*\s*/,"").trim()).filter(Boolean).slice(0,30);
+if(names.length<2){st.textContent="Found fewer than 2 teams.";return}
+setTeams(names)}
+let RV=[],LBM={};const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function rv(){const d=document.getElementById("rv");if(!d)return;const fb=document.getElementById("fxbox");if(fb)fb.style.display="block";if(!RV.length)return;
+const n=S.teams.length,ps=RV.map(r=>r.place),w=[];
+const miss=[];for(let i=1;i<=n;i++)if(!ps.includes(i)){w.push("Place #"+i+" not found");miss.push(i)}
+if(new Set(ps).size<ps.length)w.push("Duplicate places");
+if(RV.some(r=>r.ti<0))w.push("Some squads have no team picked");const lm=[];for(let i=1;i<=n;i++)if(Object.keys(LBM).length&&!LBM[i])lm.push(i);
+if(RV.some(r=>r.flag))w.push("Rows marked ⚠ were read differently twice: check them against the screenshot");
+d.innerHTML=(w.length?'<div class="hint" style="color:#ef4444">'+w.map(esc).join("<br>")+'</div>':'<div class="hint" style="color:#22c55e">All checks passed ✓</div>')+miss.map(missRow).join("")+(lm.length?'<div class="hint">Lobby slots not read: '+lm.join(", ")+'. Only matters if a squad is not matched: pick its team in the dropdown.</div>':"")+'<div class="hint">Place · Kills · Team</div>'+RV.map((r,i)=>`<div class="row"><input class="n" style="width:56px" type="number" value="${r.place}" onchange="RV[${i}].place=+this.value;rv()"><input class="n" style="width:56px" type="number" value="${r.kills}" onchange="RV[${i}].kills=+this.value"><select onchange="RV[${i}].ti=+this.value;rv()"><option value="-1">— pick team —</option>${S.teams.map((t,j)=>`<option value="${j}" ${j==r.ti?"selected":""}>${esc(t)}</option>`).join("")}</select></div><div class="hint" style="margin:-3px 0 6px">${r.flag?"⚠ ":""}${esc(r.pk.join("+"))} · ${esc(r.players)}${r.info?" · "+esc(r.info):""}</div>`).join("")+`<button class="btn p" onclick="applyRV()">Apply to Match ${S.cur+1}</button>`}
+function applyRV(){const st=document.getElementById("sst"),used=RV.filter(r=>r.ti>=0).map(r=>r.ti);
+if(new Set(used).size<used.length){st.textContent="Two squads are mapped to the same team. Fix it first.";return}
+const m=S.matches[S.cur];m.p=S.teams.map(_=>0);m.k=S.teams.map(_=>0);
+RV.forEach(r=>{if(r.ti>=0){m.p[r.ti]=r.place;m.k[r.ti]=r.kills}});RV=[];save();tab="out";go()}
+const nz=s=>String(s).toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+const sim=(a,b)=>{a=nz(a);b=nz(b);if(!a||!b)return 0;if(a==b)return 1;const m=a.length,n=b.length,d=Array.from({length:m+1},(_,i)=>[i].concat(Array(n).fill(0)));for(let j=1;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]==b[j-1]?0:1));return 1-d[m][n]/Math.max(m,n)};
+function missRow(p){const used=new Set(RV.filter(r=>r.ti>=0).map(r=>r.ti));
+return `<div class="row" style="flex-wrap:wrap;background:var(--bg);border-radius:8px;padding:6px"><b style="width:100%;font-size:13px">Add missing place #${p}: 4 players' kills + team</b>`+[0,1,2,3].map(i=>`<input class="n" style="width:50px" id="m${p}_${i}" type="number" inputmode="numeric" placeholder="k${i+1}">`).join("")+`<select id="m${p}_t" style="flex:1;min-width:120px"><option value="-1">— team —</option>${S.teams.map((t,j)=>used.has(j)?"":`<option value="${j}">${esc(t)}</option>`).join("")}</select><button class="btn p" onclick="addMiss(${p})">Add</button></div>`}
+function addMiss(p){const pk=[0,1,2,3].map(i=>+document.getElementById("m"+p+"_"+i).value||0),ti=+document.getElementById("m"+p+"_t").value;
+RV.push({place:p,pk,players:"manual entry",pn:[],tag:"",flag:false,kills:sumA(pk),ti,info:"manual"});RV.sort((a,b)=>a.place-b.place);mapAll();rv()}
+async function aiSM(){try{const sm=await window.claude.use("sample");return sm&&(await sm.limits()).images?sm:null}catch(e){return null}}
+const RP="This is a Free Fire post-match scoreboard screenshot. Each numbered row is one squad with 4 players, each shown with an eliminations number right before the word Eliminations. Read only what is visible and never guess. Skip any squad row that is cut off so that fewer than 4 player numbers are visible. Return ONLY a JSON array of {place:number, tag:string (clan tag shared by the players, or empty), players:[4 player names], elims:[4 numbers, one per player]}. Do not add the numbers up.";
+const LP="This is a Free Fire custom room lobby screenshot. Team blocks are shown in a left and a right column; the team slot number is written in the middle of each 4-player block. Return ONLY a JSON array of {slot:number, players:[4 player names exactly as shown, top to bottom]} for every block whose 4 names are all visible. Skip partially visible blocks.";
+const sumA=a=>a.reduce((q,v)=>q+v,0);
+async function readRes(sm,fs){const rd=async f=>{try{const r=await sm.json(RP,{images:[f],cache:false});return Array.isArray(r)?r:null}catch(e){return null}};const M={};
+for(const f of fs){const [a,b]=await Promise.all([rd(f),rd(f)]);(a||b||[]).forEach(r=>{const pl=+r.place,el=(r.elims||[]).map(Number);if(!pl||el.length!=4||el.some(isNaN))return;
+const o=a&&b?b.find(q=>+q.place==pl):null,oe=o?(o.elims||[]).map(Number):null,same=!!(oe&&oe.length==4&&oe.every((v,i)=>v==el[i]));
+const row={place:pl,pk:el,players:(r.players||[]).join(", "),pn:(r.players||[]).map(String),tag:r.tag||"",flag:!same};if(!M[pl]||(M[pl].flag&&!row.flag))M[pl]=row})}
+return Object.values(M)}
+function addRows(rows){rows.forEach(r=>{const o={...r,kills:sumA(r.pk),ti:-1},k=RV.findIndex(z=>z.place==r.place);if(k<0)RV.push(o);else if(RV[k].flag&&!r.flag){o.ti=RV[k].ti;RV[k]=o}});RV.sort((a,b)=>a.place-b.place)}
+async function readLob(sm,fs){for(const f of fs){try{const r=await sm.json(LP,{images:[f],cache:false});(Array.isArray(r)?r:[]).forEach(b=>{const sl=+b.slot,pl=(b.players||[]).map(String);if(sl&&pl.length==4&&!LBM[sl])LBM[sl]=pl})}catch(e){}}}
+function mapAll(){const used=new Set(RV.filter(r=>r.ti>=0).map(r=>r.ti+1)),C=[];
+RV.forEach((r,ri)=>{if(r.ti>=0)return;Object.entries(LBM).forEach(([sl,pl])=>{if(used.has(+sl))return;const ov=r.pn.filter(a=>pl.some(b=>sim(a,b)>=.75)).length;if(ov>=2)C.push([ri,+sl,ov])})});
+C.sort((a,b)=>b[2]-a[2]);const ur=new Set,us=new Set;
+C.forEach(([ri,sl,ov])=>{if(ur.has(ri)||us.has(sl)||sl>S.teams.length)return;RV[ri].ti=sl-1;RV[ri].info="Lobby slot "+sl+", "+ov+"/4 names matched";ur.add(ri);us.add(sl)})}
+async function tagMap(sm){try{const mp=await sm.json("Match each squad to its tournament team using the clan tags and player names. Teams: "+S.teams.join(" | ")+". Squads: "+JSON.stringify(RV.map(r=>({place:r.place,tag:r.tag,players:r.players})))+". Return ONLY a JSON array of {place:number, team:string}. Use the exact team name from the list only if you are confident; otherwise an empty string. Never use a team twice.",{cache:false});
+const u=new Set();(mp||[]).forEach(m=>{const j=S.teams.findIndex(t=>t==m.team),r=RV.find(z=>z.place==+m.place);if(r&&j>=0&&!u.has(j)){r.ti=j;u.add(j)}})}catch(e){}}
+async function readSS(){const st=document.getElementById("sst"),fs=[...document.getElementById("ss").files],lf=[...document.getElementById("lb").files];
+if(!fs.length){st.textContent="Pick the result screenshots first.";return}
+st.textContent="Reading with AI (each screenshot twice for accuracy)…";RV=[];LBM={};
+try{const sm=await aiSM();if(!sm){st.textContent="AI image reading is unavailable here.";return}
+if(lf.length)await readLob(sm,lf);
+addRows(await readRes(sm,fs));if(!RV.length)throw 0;
+if(Object.keys(LBM).length)mapAll();else await tagMap(sm);
+st.textContent="Found "+RV.length+" squads. Check the list below, fix anything red, then Apply.";rv()}catch(e){st.textContent="Could not read the screenshots. Use Fix mistakes below to add data by hand.";rv()}}
+async function fixAdd(kind){const st=document.getElementById("fxs"),fs=[...document.getElementById("fx").files];
+if(!fs.length){st.textContent="Pick a screenshot in Fix mistakes first.";return}
+st.textContent="Reading…";const sm=await aiSM();if(!sm){st.textContent="AI image reading is unavailable here. Type the correction instead.";return}
+const r0=RV.length,l0=Object.keys(LBM).length;try{if(kind=="lob")await readLob(sm,fs);else addRows(await readRes(sm,fs))}catch(e){}
+mapAll();const dr=RV.length-r0,dl=Object.keys(LBM).length-l0;st.textContent=dr||dl?"Added "+dr+" squad(s) and "+dl+" lobby slot(s). Review the list above.":"Nothing new was read from that screenshot. Use the typed format or the Add place form above.";rv()}
+function fixText(){const st=document.getElementById("fxs");let ok=0,bad=0;
+document.getElementById("fxt").value.split("\n").map(l=>l.trim()).filter(Boolean).forEach(l=>{
+let m=l.match(/^l(?:obby)?\s*(\d+)\s*[:\-]\s*(.+)$/i);
+if(m){const pl=m[2].split(",").map(x=>x.trim()).filter(Boolean);if(pl.length){LBM[+m[1]]=pl;ok++}else bad++;return}
+m=l.match(/^(\d+)[\s:\-]+(\d+(?:\s*\+\s*\d+)*)\s*(.*)$/);
+if(m){const pk=m[2].split("+").map(Number),pn=m[3]?m[3].split(",").map(x=>x.trim()):[],pl=+m[1],k=RV.findIndex(z=>z.place==pl),o={place:pl,pk,players:m[3]||"manual entry",pn,tag:"",flag:false,kills:sumA(pk),ti:k>=0?RV[k].ti:-1,info:"manual"};
+if(k>=0)RV[k]=o;else RV.push(o);ok++;return}
+bad++});
+RV.sort((a,b)=>a.place-b.place);mapAll();st.textContent="Applied "+ok+" line(s)"+(bad?", skipped "+bad+" I could not read":"")+".";rv()}
+let BG=null,LOGO=null,UT=null;
+function ld(src,cb){const i=new Image();i.onload=()=>cb(i);i.src=src}
+function pickImg(inp,key,max){const f=inp.files[0];if(!f)return;ld(URL.createObjectURL(f),i=>{const sc=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*sc);c.height=Math.round(i.height*sc);c.getContext("2d").drawImage(i,0,0,c.width,c.height);
+const d=c.toDataURL(key=="pmlogo"?"image/png":"image/jpeg",.85);try{localStorage.setItem(key,d)}catch(e){}ld(d,im=>{if(key=="pmlogo")LOGO=im;else BG=im;draw()})})}
+function clr(key){try{localStorage.removeItem(key)}catch(e){}if(key=="pmlogo")LOGO=null;else BG=null;draw()}
+try{["pmlogo","pmbg"].forEach(k=>{const d=localStorage.getItem(k);if(d)ld(d,i=>{if(k=="pmlogo")LOGO=i;else BG=i})})}catch(e){}
+function sl(l,k,mn,mx,st){return '<label>'+l+': <span id="v_'+k+'">'+S.cal[k]+'</span></label><input type="range" min="'+mn+'" max="'+mx+'" step="'+st+'" value="'+S.cal[k]+'" oninput="S.cal[\''+k+'\']=+this.value;document.getElementById(\'v_'+k+'\').textContent=this.value;save();draw()">'}
+function calUI(){return '<button class="btn p" style="margin:8px 0" onclick="autoCal()">✨ Auto-detect slots with AI</button><div class="hint" id="cs">Then fine-tune with the sliders. The preview stays on top.</div>'+sl("Rows in template","rows",2,30,1)+sl("First row Y %","top",0,100,.1)+sl("Last row Y %","bot",0,100,.1)+sl("Rank X %","rx",0,100,.1)+sl("Team name X %","tx",0,100,.1)+sl("Team name max width %","bw",5,90,.5)+sl("Win (booyah) X %","wx",0,100,.1)+sl("Point X %","px",0,100,.1)+sl("Kills X %","kx",0,100,.1)+sl("Total X %","ox",0,100,.1)+sl("Text size","fs",1.5,6,.1)+sl("Logo X % (tick logos first)","lx",0,100,.1)+sl("Logo size % (0 = off)","ls",0,12,.1)+'<label>Text colour</label><select onchange="S.cal.dark=+this.value;save();draw()"><option value="1"'+(S.cal.dark?" selected":"")+'>Dark</option><option value="0"'+(S.cal.dark?"":" selected")+'>White</option></select><label>Instagram text</label><input value="'+esc(S.ig)+'" onchange="S.ig=this.value;save();draw()"><label>WhatsApp text</label><input value="'+esc(S.wa)+'" onchange="S.wa=this.value;save();draw()">'}
+function pickTpl(inp){const f=inp.files[0];if(!f)return;ld(URL.createObjectURL(f),i=>{const sc=Math.min(1,1600/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*sc);c.height=Math.round(i.height*sc);c.getContext("2d").drawImage(i,0,0,c.width,c.height);
+const d=c.toDataURL("image/jpeg",.9);try{localStorage.setItem("pmtpl",d)}catch(e){}ld(d,im=>{UT=im;S.cal=Object.assign({},CAL0);save();go()})})}
+function clrTpl(){try{localStorage.removeItem("pmtpl")}catch(e){}UT=null;go()}
+async function autoCal(){const st=document.getElementById("cs");st.textContent="Detecting slots…";
+try{const sm=await aiSM();if(!sm){st.textContent="AI is unavailable here. Use the sliders.";return}
+const c=document.createElement("canvas");c.width=UT.width;c.height=UT.height;c.getContext("2d").drawImage(UT,0,0);const b=await new Promise(r=>c.toBlob(r,"image/jpeg",.85));
+const r=await sm.json("This is a blank esports standings table template with empty slots. All values are percentages from 0 to 100 of the image width (x) or height (y). Return ONLY JSON {rows:number of table rows, top:y of the center of the first row, bot:y of the center of the last row, rx:x center of the rank slot, tx:x center of the team name bar, bw:width of the team name bar, wx:x center of the win/booyah column, px:x center of the points column, kx:x center of the kills column, ox:x center of the total column}.",{images:[b],cache:false});
+const ok={};["rows","top","bot","rx","tx","bw","wx","px","kx","ox"].forEach(k=>{const v=+(r||{})[k];if(isFinite(v)&&v>0&&v<=100&&(k!="rows"||v<=40))ok[k]=k=="rows"?Math.round(v):v});
+if(Object.keys(ok).length<6)throw 0;S.cal=Object.assign({},S.cal,ok);save();go();document.getElementById("cs").textContent="Detected. Check the preview and fine-tune with the sliders."}catch(e){st.textContent="Could not detect slots. Use the sliders."}}
+function tplL(x,W,H){x.drawImage(UT,0,0,W,H);const c=S.cal,d=calc(),rows=Math.max(2,c.rows|0),fs=c.fs*W/100;
+x.textBaseline="middle";x.fillStyle=c.dark?"#1a1a1a":"#ffffff";x.textAlign="center";
+d.slice(0,rows).forEach((t,i)=>{const y=(c.top+(c.bot-c.top)*i/(rows-1))*H/100;
+x.font="800 "+fs+"px "+FF;x.fillText(two(i+1),c.rx*W/100,y);
+let f=fs*1.05;x.font="800 "+f+"px "+FF;while(x.measureText(t.name).width>c.bw*W/100&&f>8){f-=1;x.font="800 "+f+"px "+FF}x.fillText(t.name,c.tx*W/100,y);if(S.lg&&c.ls>0&&LG[t.slot-1]){const s2=c.ls*W/100;lgDraw(x,LG[t.slot-1],c.lx*W/100-s2/2,y-s2/2,s2)}
+x.font="800 "+fs+"px "+FF;[[t.b,c.wx],[t.pp,c.px],[t.k,c.kx],[t.tot,c.ox]].forEach(a=>x.fillText(two(a[0]),a[1]*W/100,y))});
+x.font="700 "+fs*.85+"px "+FF;if(S.ig)x.fillText(S.ig,20*W/100,87.5*H/100);if(S.wa)x.fillText(S.wa,62.7*W/100,87.5*H/100)}
+try{const d=localStorage.getItem("pmtpl");if(d)ld(d,i=>{UT=i;if(tab=="out"&&S.tm=="up")go()})}catch(e){}
+let PI=null,FI=0,_dt;const drawSoon=()=>{clearTimeout(_dt);_dt=setTimeout(draw,80)};
+function slc(l,k,mn,mx,st){return `<label>${l}: <span id="c_${k}">${S.cvo[k]}</span></label><input type="range" min="${mn}" max="${mx}" step="${st}" value="${S.cvo[k]}" oninput="S.cvo['${k}']=+this.value;document.getElementById('c_${k}').textContent=this.value;save();drawSoon()">`}
+function cvUI(){let h='<div class="hint">Upload a finished poster. AI finds the text boxes, the app paints over the old text and writes your standings. Always check the preview before saving.</div><div class="row"><input type="file" accept="image/*" onchange="pickPost(this)"><button class="btn" onclick="clrPost()">Clear</button></div>';
+if(!PI)return h+'<div class="hint">No poster uploaded yet.</div>';
+if(FI>=S.fl.length)FI=0;
+return h+`<button class="btn p" style="margin:8px 0" onclick="detect()">✨ Detect text boxes with AI</button><div class="hint" id="cvs">${S.fl.length} boxes found</div>
+<label style="display:block"><input type="checkbox" style="width:auto" ${S.cvo.box?"checked":""} onchange="S.cvo.box=this.checked?1:0;save();draw()"> Show detected boxes (to check them)</label>
+<label style="display:block"><input type="checkbox" style="width:auto" ${S.cvo.pfx?"checked":""} onchange="S.cvo.pfx=this.checked?1:0;save();draw()"> Put slot number before team name (like 12. UltraWarriors)</label>
+${slc("Cover padding",'pad',0,1,.02)}${slc("Text size",'fs',.5,1.3,.02)}
+<label>Text colour</label><select onchange="S.cvo.col=this.value;save();draw()">${[["auto","Auto (match old text)"],["white","White"],["dark","Dark"]].map(a=>`<option value="${a[0]}" ${S.cvo.col==a[0]?"selected":""}>${a[1]}</option>`).join("")}</select>
+<details style="margin-top:8px"><summary>Fine-tune one box</summary><select onchange="fed(+this.value);draw()">${S.fl.map((f,i)=>`<option value="${i}" ${i==FI?"selected":""}>#${f.rank} ${f.key}</option>`).join("")}</select><div id="fed"></div></details>`}
+function fed(i){FI=i;const e=document.getElementById("fed"),f=S.fl[i];if(!e)return;if(!f){e.innerHTML="";return}
+e.innerHTML=["x","y","w","h"].map(k=>`<label>${k.toUpperCase()}: <span id="f_${k}">${f[k]}</span></label><input type="range" min="0" max="100" step=".05" value="${f[k]}" oninput="S.fl[${i}].${k}=+this.value;document.getElementById('f_${k}').textContent=this.value;save();drawSoon()">`).join("")+`<button class="btn" style="margin-top:6px" onclick="S.fl.splice(${i},1);FI=0;save();go()">Delete this box</button>`}
+function pickPost(inp){const f=inp.files[0];if(!f)return;ld(URL.createObjectURL(f),i=>{const sc=Math.min(1,1800/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*sc);c.height=Math.round(i.height*sc);c.getContext("2d").drawImage(i,0,0,c.width,c.height);const d=c.toDataURL("image/jpeg",.9);try{localStorage.setItem("pmpost",d)}catch(e){}ld(d,im=>{PI=im;S.fl=[];FI=0;save();go()})})}
+function clrPost(){try{localStorage.removeItem("pmpost")}catch(e){}PI=null;S.fl=[];save();go()}
+try{const d=localStorage.getItem("pmpost");if(d)ld(d,i=>{PI=i;if(tab=="out"&&S.tm=="cv")go()})}catch(e){}
+const FK=["name","booyah","pos","kills","total","logo"];
+async function detect(){const st=document.getElementById("cvs");st.textContent="Detecting text boxes…";
+try{const sm=await aiSM();if(!sm){st.textContent="AI is unavailable here.";return}
+const c=document.createElement("canvas");c.width=PI.width;c.height=PI.height;c.getContext("2d").drawImage(PI,0,0);const b=await new Promise(r=>c.toBlob(r,"image/jpeg",.85));
+const r=await sm.json("This is a finished esports standings poster. List every box holding a VALUE that must change when the standings change: the team name, booyah count, position (placement) points, kill points and total of each ranked row or top-3 card. Do NOT include the title, column headings, labels such as KILLS or TOTAL or POS, logos, social handles or the rank numbers (like 1. or 4.). rank is the standing position of that row or card. Return ONLY a JSON array of {key:'name'|'booyah'|'pos'|'kills'|'total'|'logo' (logo = the square team logo image of a row, include it when a row has one), rank:number, x:left edge, y:top edge, w:width, h:height, align:'left'|'center'|'right'} where x,y,w,h are percentages (0-100) of the image width or height and the box tightly surrounds only the existing text or number, not the whole bar. Skip empty slots. Be precise.",{images:[b],cache:false});
+const fl=(Array.isArray(r)?r:[]).map(f=>({key:String(f.key),rank:Math.round(+f.rank),x:+f.x,y:+f.y,w:+f.w,h:+f.h,align:["left","right"].includes(f.align)?f.align:"center"})).filter(f=>FK.includes(f.key)&&f.rank>=1&&f.rank<=S.teams.length&&[f.x,f.y,f.w,f.h].every(v=>isFinite(v)&&v>=0&&v<=100)&&f.w>0&&f.h>0&&f.w<60&&f.h<12);
+if(fl.length<4)throw 0;S.fl=fl;FI=0;save();go();document.getElementById("cvs").textContent=fl.length+" boxes found. Turn on Show boxes to check them."}catch(e){st.textContent="Could not detect the boxes. Try again."}}
+function avgPx(og,xa,xb,Y,W){let r=0,g=0,b=0,n=0;for(let X=xa;X<=xb;X++){const x=Math.min(W-1,Math.max(0,X)),i=(Y*W+x)*4;r+=og.data[i];g+=og.data[i+1];b+=og.data[i+2];n++}return[r/n,g/n,b/n]}
+function cvDraw(cvO,K){K=K||1;const cv=document.getElementById("cv"),im=document.getElementById("im");if(!cv)return;const nc=cvO?document.createElement("canvas"):cv,x=nc.getContext("2d");
+if(!PI){cv.width=1080;cv.height=500;x.fillStyle="#111827";x.fillRect(0,0,1080,500);x.fillStyle="#fff";x.textAlign="center";x.textBaseline="middle";x.font="700 40px "+FF;x.fillText("Upload a finished poster above",540,250);im.src=cv.toDataURL("image/png");return}
+nc.width=PI.width;nc.height=PI.height;const W=PI.width,H=PI.height;x.drawImage(PI,0,0);
+const og=x.getImageData(0,0,W,H),d=calc(),o=S.cvo,ops=[];
+S.fl.forEach(f=>{const t=d[f.rank-1];if(!t)return;if(f.key=="logo"&&!S.lg)return;const h0=f.h/100*H,pad=h0*o.pad,x0=Math.max(4,Math.floor(f.x/100*W-pad)),x1=Math.min(W-5,Math.ceil((f.x+f.w)/100*W+pad)),y0=Math.max(0,Math.floor(f.y/100*H-pad*.6)),y1=Math.min(H-1,Math.ceil((f.y+f.h)/100*H+pad*.6));
+if(x1<=x0+2||y1<=y0)return;const bw=x1-x0+1,bh=y1-y0+1,out=x.createImageData(bw,bh),df=new Float32Array(bw*bh);let mx=0;
+for(let yy=0;yy<bh;yy++){const Y=y0+yy,L=avgPx(og,x0-3,x0-1,Y,W),R=avgPx(og,x1+1,x1+3,Y,W);
+for(let xx=0;xx<bw;xx++){const k=xx/(bw-1||1),i=(yy*bw+xx)*4,gi=((Y*W)+x0+xx)*4;let dd=0;for(let c=0;c<3;c++){const v=L[c]+(R[c]-L[c])*k;out.data[i+c]=v;dd+=Math.abs(og.data[gi+c]-v)}out.data[i+3]=255;df[yy*bw+xx]=dd;if(dd>mx)mx=dd}}
+let col=o.col=="white"?"#ffffff":o.col=="dark"?"#1a1a1a":null;
+if(!col){let r=0,g=0,b=0,n=0;if(mx>90)for(let yy=0;yy<bh;yy++)for(let xx=0;xx<bw;xx++)if(df[yy*bw+xx]>mx*.7){const gi=(((y0+yy)*W)+x0+xx)*4;r+=og.data[gi];g+=og.data[gi+1];b+=og.data[gi+2];n++}
+if(n){col="rgb("+Math.round(r/n)+","+Math.round(g/n)+","+Math.round(b/n)+")"}else{const m=(out.data[0]+out.data[1]+out.data[2])/3;col=m>150?"#1a1a1a":"#ffffff"}}
+x.putImageData(out,x0,y0);
+let v=f.key=="name"?(o.pfx?t.slot+". ":"")+t.name:f.key=="booyah"?(t.b==0&&f.rank>3?"":two(t.b)):f.key=="pos"?two(t.pp):f.key=="kills"?two(t.k):two(t.tot);
+ops.push({f,v,col,h0,t})});
+let tx=x;if(cvO){cvO.width=Math.round(W*K);cvO.height=Math.round(H*K);tx=cvO.getContext("2d");tx.imageSmoothingQuality="high";tx.drawImage(nc,0,0,cvO.width,cvO.height);tx.setTransform(cvO.width/W,0,0,cvO.height/H,0,0)}
+tx.textBaseline="middle";ops.forEach(({f,v,col,h0,t})=>{if(f.key=="logo"){const lg=LG[t.slot-1];if(lg){const bw2=f.w/100*W,bh2=f.h/100*H,bs=Math.min(bw2,bh2);lgDraw(tx,lg,f.x/100*W+(bw2-bs)/2,f.y/100*H+(bh2-bs)/2,bs)}return}if(!v)return;let sz=h0*.9*o.fs;tx.font="800 "+sz+"px "+FF;const mw=Math.min(f.key=="name"?.55*W:f.w/100*W*1.6,W*.6);
+while(tx.measureText(v).width>Math.max(mw,f.w/100*W)&&sz>8){sz-=1;tx.font="800 "+sz+"px "+FF}
+tx.fillStyle=col;tx.textAlign=f.align;const ax=f.align=="left"?f.x:f.align=="right"?f.x+f.w:f.x+f.w/2;tx.fillText(v,ax/100*W,(f.y+f.h/2)/100*H+sz*.04)});
+if(o.box&&!cvO){x.lineWidth=Math.max(1,W/700);x.font="700 "+Math.max(9,W/90)+"px "+FF;S.fl.forEach((f,i)=>{x.strokeStyle=i==FI?"#22c55e":"#ef4444";x.strokeRect(f.x/100*W,f.y/100*H,f.w/100*W,f.h/100*H);x.fillStyle=x.strokeStyle;x.textAlign="left";x.fillText("#"+f.rank+f.key[0],f.x/100*W,f.y/100*H-3)})}
+if(!cvO)im.src=cv.toDataURL("image/png")}
+const FONTS=["Rajdhani","Bebas Neue","Oswald","Teko","Orbitron","Anton","Montserrat","Arial"];
+const THF=[["Orbitron","Rajdhani"],["Teko","Teko"],["Anton","Oswald"],["Orbitron","Rajdhani"],["Bebas Neue","Rajdhani"],["Bebas Neue","Rajdhani"]];
+let FF="Arial,sans-serif",FT="Arial,sans-serif";const FL={};
+const fam=n=>(/\s/.test(n)?'"'+n+'"':n)+",Arial,sans-serif";
+function setFonts(){let t,b;if(S.font&&S.font!="auto"){t=b=S.font}else{const p=S.tm=="b"?(THF[S.tpl]||THF[0]):["Bebas Neue","Rajdhani"];t=p[0];b=p[1]}
+FT=fam(t);FF=fam(b);[t,b].forEach(n=>{if(n!="Arial"&&!FL[n]){FL[n]=1;try{document.fonts.load('700 24px "'+n+'"').then(()=>drawSoon())}catch(e){}}})}
+function fontUI(){return '<div class="card"><label>Font</label><select onchange="S.font=this.value;save();draw()"><option value="auto">Auto (matches the design)</option>'+FONTS.map(n=>'<option value="'+n+'"'+(S.font==n?" selected":"")+'>'+n+'</option>').join("")+'</select><label style="display:block;margin-top:8px"><input type="checkbox" style="width:auto" '+(S.lg?"checked":"")+' onchange="S.lg=this.checked;save();draw()"> Show team logos (upload them in the Teams tab)</label></div>'}
+async function dlPng(){const st=document.getElementById("dls");
+if((S.tm=="cv"&&!PI)||(S.tm=="up"&&!UT)){st.textContent="Upload your image first.";return}
+let dm=null;try{dm=await window.claude.use("downloads")}catch(e){}
+if(!dm){st.textContent="Downloads are not available in this view. Long-press the image above to save it.";return}
+try{await Promise.all(Object.keys(FL).map(n=>document.fonts.load('700 24px "'+n+'"')))}catch(e){}
+const [bw,bh]=S.tm=="cv"?[PI.width,PI.height]:S.tm=="up"?[UT.width,UT.height]:[1080,1350],mxs=Math.max(bw,bh),want=+S.dq||0;
+const cands=want?[7680,3840,2160,mxs].filter(v=>v<=want||v==mxs).filter((v,i,a)=>a.indexOf(v)==i):[mxs];
+let blob=null,used=0;
+for(const px of cands){st.textContent="Rendering "+px+" px, please wait…";await new Promise(r=>setTimeout(r,40));
+try{const c=document.createElement("canvas");draw(c,Math.max(1,px/mxs));blob=await new Promise(r=>c.toBlob(r,"image/png"));c.width=1;if(blob&&blob.size>20000){used=px;break}blob=null}catch(e){blob=null}}
+if(!blob){st.textContent="This device could not render that size. Choose 4K or Standard.";return}
+const note=want&&used<want?"This device could not make "+want+" px, so "+used+" px was used. ":"";
+try{await dm.save({filename:"standings_"+used+"px.png",data:blob});st.textContent=note+"Saved "+used+" px PNG ("+Math.round(blob.size/1048576*10)/10+" MB)."}
+catch(e){st.textContent=(e&&e.code=="declined")?"Download cancelled.":(note+"Could not save the file: "+((e&&e.message)||"unknown error"))}}
+let LG=[],LGP=[];
+function lgDraw(x,im,X,Y,s){if(!im)return;const sc=Math.min(s/im.width,s/im.height),w=im.width*sc,h=im.height*sc;x.save();x.beginPath();x.roundRect(X,Y,s,s,s*.14);x.clip();x.fillStyle="rgba(0,0,0,.35)";x.fillRect(X,Y,s,s);x.drawImage(im,X+(s-w)/2,Y+(s-h)/2,w,h);x.restore()}
+function lgd(x,t,X,Y,s){if(S.lg&&LG[t.slot-1])lgDraw(x,LG[t.slot-1],X,Y,s)}
+function lgSync(){LG=[];LGP.forEach(p=>{if(p.ti>=0)LG[p.ti]=p.img});try{const o={};LGP.forEach(p=>{if(p.ti>=0)o[S.teams[p.ti]]=p.url});localStorage.setItem("pmlg",JSON.stringify(o))}catch(e){}}
+function lgRestore(){LGP=[];LG=[];let o={};try{o=JSON.parse(localStorage.getItem("pmlg"))||{}}catch(e){}
+Object.entries(o).forEach(([n,u])=>{const ti=S.teams.indexOf(n);if(ti<0)return;ld(u,im=>{LGP.push({name:n,url:u,img:im,ti});LG[ti]=im;if(tab=="teams")lgList();else if(tab=="out")draw()})})}
+const ld2=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
+async function lgLoad(files){const out=[];for(const f of files){const i=await ld2(URL.createObjectURL(f));if(!i)continue;const sc=Math.min(1,384/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(i.width*sc));c.height=Math.max(1,Math.round(i.height*sc));c.getContext("2d").drawImage(i,0,0,c.width,c.height);const u=c.toDataURL("image/webp",.92),im=await ld2(u);if(im)out.push({name:f.name.replace(/\.[^.]+$/,""),url:u,img:im,ti:-1})}return out}
+async function lgMatch(){const st=document.getElementById("lgs"),fs=[...document.getElementById("lgf").files];if(!fs.length){st.textContent="Pick the logo files first.";return}
+st.textContent="Loading logos…";const items=await lgLoad(fs);if(!items.length){st.textContent="Could not read those images.";return}
+const used=new Set(LGP.filter(p=>p.ti>=0&&!items.length).map(p=>p.ti)),cand=[];
+items.forEach((p,pi)=>S.teams.forEach((t,ti)=>{const a=nz(p.name),b=nz(t);if(!a||!b)return;let sc=sim(p.name,t);if(a.length>=4&&b.length>=4&&(a.includes(b)||b.includes(a)))sc=Math.max(sc,.9);if(sc>=.65)cand.push([pi,ti,sc])}));
+cand.sort((a,b)=>b[2]-a[2]);cand.forEach(([pi,ti])=>{if(items[pi].ti>=0||used.has(ti))return;items[pi].ti=ti;used.add(ti)});
+const byName=items.filter(p=>p.ti>=0).length,rest=items.filter(p=>p.ti<0).slice(0,12);let byAI=0;
+if(rest.length){st.textContent="Asking AI to read the logos…";try{const sm=await aiSM();if(sm){const blobs=await Promise.all(rest.map(p=>new Promise(r=>{const c=document.createElement("canvas");c.width=p.img.width;c.height=p.img.height;c.getContext("2d").drawImage(p.img,0,0);c.toBlob(r,"image/png")})));
+const free=S.teams.filter((_,i)=>!used.has(i));
+const r=await sm.json("These "+rest.length+" images are esports team logos, in order 1 to "+rest.length+". Teams: "+free.join(" | ")+". For each logo, return the exact team name only if the logo clearly shows that team's name or distinctive initials; otherwise an empty string. Never guess and never use a team twice. Return ONLY a JSON array of {n:number, team:string}.",{images:blobs,cache:false});
+(Array.isArray(r)?r:[]).forEach(m=>{const p=rest[(+m.n)-1],ti=S.teams.findIndex(t=>t==m.team);if(p&&ti>=0&&!used.has(ti)){p.ti=ti;used.add(ti);byAI++}})}}catch(e){}}
+LGP=LGP.filter(p=>!items.some(n=>n.ti>=0&&n.ti==p.ti)).concat(items);lgSync();
+st.textContent=items.length+" logos: "+byName+" matched by file name, "+byAI+" by AI, "+items.filter(p=>p.ti<0).length+" still need a team (pick it below, or use Fill rest in slot order).";lgList()}
+function lgOrder(){const free=S.teams.map((_,i)=>i).filter(i=>!LGP.some(p=>p.ti==i)),un=LGP.filter(p=>p.ti<0).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));un.forEach((p,k)=>{if(k<free.length)p.ti=free[k]});lgSync();lgList()}
+function lgSet(i,ti){LGP.forEach(p=>{if(ti>=0&&p.ti==ti)p.ti=-1});LGP[i].ti=ti;lgSync();lgList()}
+function lgDel(i){LGP.splice(i,1);lgSync();lgList()}
+function lgList(){const e=document.getElementById("lgl");if(!e)return;
+e.innerHTML=LGP.map((p,i)=>[p,i]).sort((a,b)=>(a[0].ti<0?99:a[0].ti)-(b[0].ti<0?99:b[0].ti)).map(([p,i])=>`<div class="row"><img src="${p.url}" alt="" style="width:44px;height:44px;object-fit:contain;border-radius:6px;background:rgba(127,127,127,.25)"><div style="flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</div><select style="width:130px" onchange="lgSet(${i},+this.value)"><option value="-1">— pick team —</option>${S.teams.map((t,j)=>`<option value="${j}" ${j==p.ti?"selected":""}>${esc(t)}</option>`).join("")}</select><button class="btn" onclick="lgDel(${i})">✕</button></div>`).join("")}
+lgRestore();
+function bgL(x,T,W,H){if(!BG)return;const sc=Math.max(W/BG.width,H/BG.height),w=BG.width*sc,h=BG.height*sc;x.drawImage(BG,(W-w)/2,(H-h)/2,w,h);x.fillStyle=T.a+"99";x.fillRect(0,0,W,H)}
+function logoL(x,X,Y,w,h){if(!LOGO)return false;const sc=Math.min(w/LOGO.width,h/LOGO.height),iw=LOGO.width*sc,ih=LOGO.height*sc;x.drawImage(LOGO,X+(X>300?w-iw:0),Y+(h-ih)/2,iw,ih);return true}
+function poly(x,X,Y,w,h,c,f){x.beginPath();x.moveTo(X+c,Y);x.lineTo(X+w,Y);x.lineTo(X+w,Y+h);x.lineTo(X,Y+h);x.lineTo(X,Y+c);x.closePath();x.fillStyle=f;x.fill()}
+function stdL(x,T,W,H){const d=calc(),n=d.length;x.textBaseline="middle";
+if(!logoL(x,50,40,440,280)){x.textAlign="left";x.fillStyle="#fff";x.font="900 72px "+FT;x.fillText(S.org,60,180)}
+let fs=104;const tt=S.title.toUpperCase();x.font="900 "+fs+"px "+FT;while((x.measureText(tt).width>520||x.measureText("STANDINGS").width>520)&&fs>40){fs-=4;x.font="900 "+fs+"px "+FT}
+x.textAlign="right";x.fillStyle="#fff";x.fillText(tt,W-50,125);x.fillStyle=T.c;x.fillText("STANDINGS",W-50,125+fs*1.05);
+let g=x.createLinearGradient(40,0,W-40,0);g.addColorStop(0,T.b);g.addColorStop(1,T.c);poly(x,40,385,W-80,54,0,g);
+x.fillStyle="#fff";x.font="700 21px "+FF;x.textAlign="center";x.fillText("RANK",100,412);x.textAlign="left";x.fillText("TEAM NAME",230,412);
+const cx=[640,738,834,928,1012];["MATCH","BOOYAH","KILLS","PLACE","TOTAL"].forEach((l,i)=>{x.textAlign="center";x.fillText(l,cx[i],412)});
+const rest=Math.max(n-3,1),topH=76,restH=Math.min(64,Math.floor((H-120-465-3*(topH+10))/rest)-6);let y=465;
+const fit=(t,w)=>{while(x.measureText(t).width>w&&t.length>3)t=t.slice(0,-1);return t};
+d.forEach((t,i)=>{const top=i<3,h=top?topH:restH,ix=top?0:24,X=40+ix;
+const pg=x.createLinearGradient(0,y,0,y+h);pg.addColorStop(0,T.b);pg.addColorStop(1,T.a);
+poly(x,X,y,80,h,14,pg);x.fillStyle="#fff";x.textAlign="center";x.font="800 "+(top?34:30)+"px "+FF;x.fillText(two(i+1),X+40,y+h/2+1);
+const sg=x.createLinearGradient(0,y,0,y+h);sg.addColorStop(0,"#ffffff");sg.addColorStop(.5,"#e5e7eb");sg.addColorStop(1,"#9ca3af");
+poly(x,X+92,y,540-ix-0,h,14,sg);x.fillStyle="#111827";x.textAlign="left";x.font="800 "+(top?36:30)+"px "+FF;{const lg=S.lg&&LG[t.slot-1],ls=h-12;if(lg)lgDraw(x,lg,X+104,y+6,ls);x.fillText(fit(t.name,lg?440-ls-8:440),lg?X+104+ls+14:X+130,y+h/2+1)}
+[[t.m,0],[t.b,1],[t.k,2],[t.pp,3],[t.tot,4]].forEach(([v,j])=>{const bx=cx[j]-40+(j==4?ix*-1:0),bg=x.createLinearGradient(0,y,0,y+h);bg.addColorStop(0,j==4?T.c:T.b);bg.addColorStop(1,j==4?T.b:T.a);
+poly(x,bx,y,80,h,12,bg);x.fillStyle="#fff";x.textAlign="center";x.font="800 "+(top?32:28)+"px "+FF;x.fillText(j==1&&!v&&!top?"":two(v),bx+40,y+h/2+1)});
+y+=h+(top?10:6)});
+x.fillStyle="#ffffffaa";x.textAlign="center";x.font="600 22px "+FF;x.fillText(S.org+"  •  Per kill "+S.kp+" pt  •  Tie: Booyah › Kills › Last placement",W/2,H-45)}
+function heroL(x,T,W,H){const d=calc(),n=d.length;x.textBaseline="middle";logoL(x,W-300,15,260,185);
+const fit=(t,w)=>{while(x.measureText(t).width>w&&t.length>3)t=t.slice(0,-1);return t};
+const box=(X,Y,w,h,t,fs,f,col)=>{rr(x,0,X,Y,w,h,12,f);x.fillStyle=col||"#fff";x.textAlign="center";x.font="800 "+fs+"px "+FF;x.fillText(t,X+w/2,Y+h/2)};
+x.textAlign="left";x.fillStyle="#fff";x.font="900 84px "+FT;x.fillText(S.title.toUpperCase(),50,80);x.fillStyle=T.c;x.fillText("STANDING",50,165);
+x.textAlign="right";x.fillStyle="#fff";x.font="800 28px "+FF;if(!LOGO)x.fillText(S.org,W-50,60);
+const nm=(t,i,w,fs)=>{x.font="800 "+fs+"px "+FF;return fit((i+1)+".  "+t.slot+". "+t.name,w)};
+const stat=(l,v,X,Y)=>{x.fillStyle="#fff";x.textAlign="left";x.font="700 20px "+FF;x.fillText(l,X,Y+25);box(X+105,Y,80,50,two(v),26,T.c+"bb","#000")};
+if(d[0]){const t=d[0];rr(x,0,40,215,W-80,190,18,T.b);x.strokeStyle="#fde047";x.lineWidth=4;x.stroke();
+lgd(x,t,362,232,62);box(430,232,W-500,62,nm(t,0,W-540,36),36,"#ffffff33");
+[["BOOYAH",t.b],["POS",t.pp],["KILLS",t.k],["TOTAL",t.tot]].forEach((a,i)=>stat(a[0],a[1],300+i*185-(i>0?0:0),320))}
+[1,2].forEach(i=>{const t=d[i];if(!t)return;const X=i==1?40:W/2+10;rr(x,0,X,425,490,185,18,T.b);x.strokeStyle=i==1?"#ffffffaa":"#f87171";x.lineWidth=3;x.stroke();
+lgd(x,t,X+20,440,52);box(X+80,440,390,52,nm(t,i,360,26),26,"#ffffff33");
+stat("BOOYAH",t.b,X+20,505);stat("KILLS",t.k,X+250,505);stat("POS",t.pp,X+20,555);stat("TOTAL",t.tot,X+250,555)});
+const hy=635;x.fillStyle="#fff";x.font="700 22px "+FF;x.textAlign="left";x.fillText("RANK",60,hy);x.fillText("TEAM NAME",200,hy);
+[["B",640],["POS",760],["KILLS",870],["TOTAL",985]].forEach(a=>{x.textAlign="center";x.fillText(a[0],a[1],hy)});
+const rest=d.slice(3),rh=Math.min(84,Math.floor((H-120-665)/Math.max(rest.length,1)));
+rest.forEach((t,j)=>{const y=665+j*rh;rr(x,0,40,y,W-80,rh-8,14,T.b+"dd");x.fillStyle="#fff";x.textAlign="left";x.font="800 30px "+FF;x.fillText((j+4)+".",65,y+(rh-8)/2);
+x.font="800 30px "+FF;{const lg=S.lg&&LG[t.slot-1],ls=rh-16;if(lg)lgDraw(x,lg,198,y+4,ls);x.fillText(fit(t.slot+"."+t.name,400-(lg?ls+10:0)),lg?198+ls+12:200,y+(rh-8)/2)}
+x.textAlign="center";[[t.b||"",640],[t.pp,760],[t.k,870],[t.tot,985]].forEach(a=>x.fillText(a[1]==640&&a[0]===""?"":two(a[0]),a[1],y+(rh-8)/2))});
+x.fillStyle="#ffffffaa";x.textAlign="center";x.font="600 22px "+FF;x.fillText(S.org+"  •  Per kill "+S.kp+" pt  •  Tie: Booyah › Kills › Last placement",W/2,H-45)}
+go();
+</script></body></html>
