@@ -5,18 +5,26 @@
 <script>
 (function(){if(window.claude)return;
 const KEY="pm_ai_key",b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(",")[1]);f.readAsDataURL(b)});
-async function json(prompt,o){const key=localStorage.getItem(KEY);if(!key)throw new Error("Add your API key first (tap the 🔑 button)");
-const content=[];for(const im of (o&&o.images)||[]){content.push({type:"image",source:{type:"base64",media_type:im.type||"image/png",data:await b64(im)}})}
-content.push({type:"text",text:prompt+"\n\nReturn only valid JSON. No explanations and no markdown."});
+async function json(prompt,o){const key=(localStorage.getItem(KEY)||"").trim();if(!key)throw new Error("Add your AI key first (tap the 🔑 button)");
+const imgs=[];for(const im of (o&&o.images)||[])imgs.push({mime:im.type||"image/png",data:await b64(im)});
+const full=prompt+"\n\nReturn only valid JSON. No explanations and no markdown.";let t=null;
+if(!key.startsWith("sk-ant")){let err=0;
+for(const m of ["gemini-flash-latest","gemini-2.5-flash"]){
+const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+m+":generateContent",{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts:imgs.map(i=>({inline_data:{mime_type:i.mime,data:i.data}})).concat([{text:full}])}],generationConfig:{responseMimeType:"application/json",temperature:0}})});
+if(r.status==429)throw new Error("Free limit reached. Wait a minute and try again.");if(r.status==401||r.status==403)throw new Error("Key not accepted ("+r.status+"). Create a new key in AI Studio.");
+if(!r.ok){err=r.status;if(r.status==404||r.status==400)continue;throw new Error("AI error "+r.status)}
+const d=await r.json();t=(((d.candidates||[])[0]||{}).content||{parts:[]}).parts.map(p=>p.text||"").join("");break}
+if(t==null)throw new Error("AI error "+err+" (check your key)")}
+else{const content=imgs.map(i=>({type:"image",source:{type:"base64",media_type:i.mime,data:i.data}})).concat([{type:"text",text:full}]);
 const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:"claude-sonnet-5-5",max_tokens:4000,messages:[{role:"user",content}]})});
-if(!r.ok)throw new Error("AI error "+r.status);const d=await r.json();
-let t=(d.content||[]).map(c=>c.text||"").join("").trim().replace(/^```(?:json)?/i,"").replace(/```\s*$/,"").trim();return JSON.parse(t)}
+if(!r.ok)throw new Error("AI error "+r.status);const d=await r.json();t=(d.content||[]).map(c=>c.text||"").join("")}
+t=t.trim().replace(/^```(?:json)?/i,"").replace(/```\s*$/,"").trim();return JSON.parse(t)}
 async function saveFile(o){const blob=o.data instanceof Blob?o.data:new Blob([o.data]),C=window.Capacitor;
 if(C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins.Filesystem){const data=await b64(blob),w=await C.Plugins.Filesystem.writeFile({path:o.filename,data,directory:"CACHE"});await C.Plugins.Share.share({title:o.filename,url:w.uri});return{status:"saved"}}
 const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=o.filename;document.body.appendChild(a);a.click();a.remove();return{status:"saved"}}
 window.claude={use:async n=>n=="sample"?{json,limits:async()=>({images:true})}:n=="downloads"?{save:saveFile}:null};
 window.addEventListener("DOMContentLoaded",()=>{const b=document.createElement("button");b.textContent="🔑 AI key";b.style.cssText="position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:99;padding:10px 14px;border-radius:12px;border:1px solid #888;background:#2563eb;color:#fff;font-size:14px";
-b.onclick=()=>{const v=prompt("Paste your Anthropic API key (stored only on this phone)",localStorage.getItem(KEY)||"");if(v!==null)localStorage.setItem(KEY,v.trim())};document.body.appendChild(b)})})();
+b.onclick=()=>{const v=prompt("Paste your free Gemini API key (starts with AIza or AQ.) or an Anthropic key. Stored only on this phone.",localStorage.getItem(KEY)||"");if(v!==null)localStorage.setItem(KEY,v.trim())};document.body.appendChild(b)})})();
 </script>
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Montserrat:wght@700;800&family=Orbitron:wght@700;900&family=Oswald:wght@600;700&family=Rajdhani:wght@600;700&family=Teko:wght@500;600&display=swap">
