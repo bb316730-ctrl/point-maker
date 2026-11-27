@@ -8,37 +8,56 @@
 <script>if("serviceWorker" in navigator&&/^https?:/.test(location.protocol))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
 <script>
 (function(){if(window.claude)return;
-const KEY="pm_ai_key",b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(",")[1]);f.readAsDataURL(b)});
+const KEY="pm_ai_key",LS=k=>{try{return localStorage.getItem(k)||""}catch(e){return ""}},
+prov0=k=>/^(AIza|AQ\.)/.test(k)?"gemini":k.startsWith("sk-ant")?"anthropic":k.startsWith("sk-or-")?"openrouter":k.startsWith("gsk_")?"groq":k.startsWith("sk-")?"openai":"",
+PV={openai:["https://api.openai.com/v1","gpt-4o-mini"],openrouter:["https://openrouter.ai/api/v1","google/gemini-2.5-flash"],groq:["https://api.groq.com/openai/v1","meta-llama/llama-4-scout-17b-16e-instruct"],mistral:["https://api.mistral.ai/v1","mistral-small-latest"]},b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(",")[1]);f.readAsDataURL(b)});
 const shrink=async f=>{try{const u=URL.createObjectURL(f),i=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=u});const sc=Math.min(1,1400/Math.max(i.width,i.height));if(sc==1&&f.size<400000)return f;const c=document.createElement("canvas");c.width=Math.round(i.width*sc);c.height=Math.round(i.height*sc);c.getContext("2d").drawImage(i,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b||f),"image/jpeg",.85))}catch(e){return f}};
 async function post(url,headers,body){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),60000);try{return await fetch(url,{method:"POST",headers,body:JSON.stringify(body),signal:ac.signal})}catch(e){throw new Error(e.name=="AbortError"?"AI took too long. Try fewer screenshots.":"No connection to the AI ("+e.message+")")}finally{clearTimeout(tm)}}
 async function call(prompt,o){const key=(localStorage.getItem(KEY)||"").trim();if(!key)throw new Error("Add your AI key first (tap the key button)");
 const imgs=[];for(const im of (o&&o.images)||[]){const b=await shrink(im);imgs.push({mime:b.type||"image/png",data:await b64(b)})}
 const full=prompt+"\n\nReturn only valid JSON. No explanations and no markdown.";let t=null;
-if(!key.startsWith("sk-ant")){let last="unknown";
-outer:for(const m of ["gemini-flash-latest","gemini-2.5-flash"]){for(const th of [true,false]){
+const prov=LS("pm_prov")||prov0(key)||"gemini";
+if(prov=="gemini"){let last="unknown",hit=false,wait=0;
+for(let pass=0;pass<2&&t==null;pass++){if(pass)await new Promise(r=>setTimeout(r,Math.min(Math.max(wait,10),30)*1000));
+outer:for(const m of ["gemini-flash-latest","gemini-2.5-flash","gemini-2.5-flash-lite"]){for(const th of [true,false]){
 const gc={responseMimeType:"application/json",temperature:0};if(th)gc.thinkingConfig={thinkingBudget:0};
 const r=await post("https://generativelanguage.googleapis.com/v1beta/models/"+m+":generateContent",{"content-type":"application/json","x-goog-api-key":key},{contents:[{parts:imgs.map(i=>({inline_data:{mime_type:i.mime,data:i.data}})).concat([{text:full}])}],generationConfig:gc});
-if(r.status==429)throw new Error("Free limit reached. Wait a minute and try again.");
 const d=await r.json().catch(()=>({}));
+if(r.status==429){hit=true;const mm=((d.error||{}).message||"").match(/retry in ([\d.]+)s/i);if(mm)wait=Math.max(wait,+mm[1]);continue outer}
 if(!r.ok){last=(d.error&&d.error.message)||String(r.status);if(r.status==401||r.status==403)throw new Error("Key not accepted: "+last);if(r.status==400||r.status==404)continue;throw new Error("AI error: "+last)}
-const c=(d.candidates||[])[0]||{};t=((c.content||{}).parts||[]).map(p=>p.text||"").join("");if(!t)throw new Error("AI returned nothing ("+(c.finishReason||(d.promptFeedback&&d.promptFeedback.blockReason)||"empty")+")");break outer}}
-if(t==null)throw new Error("AI error: "+last)}
-else{const content=imgs.map(i=>({type:"image",source:{type:"base64",media_type:i.mime,data:i.data}})).concat([{type:"text",text:full}]);
+const c=(d.candidates||[])[0]||{};t=((c.content||{}).parts||[]).map(p=>p.text||"").join("");if(!t)throw new Error("AI returned nothing ("+(c.finishReason||(d.promptFeedback&&d.promptFeedback.blockReason)||"empty")+")");break outer}}}
+if(t==null)throw new Error(hit?"Free limit reached on all free models. Wait a minute and try again.":"AI error: "+last)}
+else if(prov=="anthropic"){const content=imgs.map(i=>({type:"image",source:{type:"base64",media_type:i.mime,data:i.data}})).concat([{type:"text",text:full}]);
 const r=await post("https://api.anthropic.com/v1/messages",{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},{model:"claude-sonnet-5-5",max_tokens:4000,messages:[{role:"user",content}]});
 if(!r.ok)throw new Error("AI error "+r.status);const d=await r.json();t=(d.content||[]).map(c=>c.text||"").join("")}
-t=t.trim().replace(/^```(?:json)?/i,"").replace(/```\s*$/,"").trim();try{return JSON.parse(t)}catch(e){throw new Error("AI reply was not valid JSON")}}
+else{const base=(LS("pm_base")||(PV[prov]||[])[0]||"").replace(/\/$/,""),model=LS("pm_model")||(PV[prov]||[])[1];
+if(!base||!model)throw new Error("Set the AI service and model first (tap the key button)");
+const content=[{type:"text",text:full}].concat(imgs.map(i=>({type:"image_url",image_url:{url:"data:"+i.mime+";base64,"+i.data}})));
+const r=await post(base+"/chat/completions",{"content-type":"application/json","authorization":"Bearer "+key},{model,messages:[{role:"user",content}],temperature:0});
+const d=await r.json().catch(()=>({})),em=d.error&&(d.error.message||d.error)||String(r.status);
+if(r.status==429)throw new Error("Rate limit reached. Wait a minute and try again.");
+if(r.status==401||r.status==403)throw new Error("Key not accepted: "+em);
+if(!r.ok)throw new Error("AI error: "+em);
+t=(((d.choices||[])[0]||{}).message||{}).content;if(Array.isArray(t))t=t.map(x=>x.text||"").join("");if(!t)throw new Error("AI returned nothing")}
+t=t.trim().replace(/^```(?:json)?/i,"").replace(/```\s*$/,"").trim();try{return JSON.parse(t)}catch(e){const i=t.search(/[\[{]/),j=Math.max(t.lastIndexOf("]"),t.lastIndexOf("}"));if(i>=0&&j>i){try{return JSON.parse(t.slice(i,j+1))}catch(e2){}}throw new Error("AI reply was not valid JSON")}}
 async function json(prompt,o){try{return await call(prompt,o)}catch(e){window.__aiErr=e.message;throw e}}
 async function saveFile(o){const blob=o.data instanceof Blob?o.data:new Blob([o.data]),C=window.Capacitor;
 if(C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins.Filesystem){const data=await b64(blob),w=await C.Plugins.Filesystem.writeFile({path:o.filename,data,directory:"CACHE"});await C.Plugins.Share.share({title:o.filename,url:w.uri});return{status:"saved"}}
 const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=o.filename;document.body.appendChild(a);a.click();a.remove();return{status:"saved"}}
 window.claude={use:async n=>n=="sample"?{json,limits:async()=>({images:true})}:n=="downloads"?{save:saveFile}:null};
 window.addEventListener("DOMContentLoaded",()=>{const b=document.createElement("button");b.style.cssText="position:fixed;right:10px;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:99;padding:10px 14px;border-radius:12px;border:1px solid #888;background:#2563eb;color:#fff;font-size:14px";
-const lab=()=>{b.textContent=(localStorage.getItem(KEY)||"").trim()?"✅ AI key saved":"🔑 AI key"};lab();
-b.onclick=async()=>{const old=(localStorage.getItem(KEY)||"").trim();
+const lab=()=>{b.textContent=LS(KEY).trim()?"✅ AI key saved ("+(LS("pm_prov")||prov0(LS(KEY))||"gemini")+")":"🔑 AI key"};lab();
+b.onclick=async()=>{const old=LS(KEY).trim();
 if(old&&!confirm("A key is already saved (ends ..."+old.slice(-4)+").\n\nTap OK to replace it, or Cancel to keep it."))return;
-const v=prompt("Paste your free Gemini API key (starts with AIza or AQ.) or an Anthropic key. Stored only on this phone.","");
+const v=prompt("Paste your AI API key. Works with Gemini, OpenAI, Anthropic, OpenRouter, Groq, Mistral or any OpenAI-compatible service. Stored only on this phone.","");
 if(v===null)return;const k=v.trim();if(!k){alert("Nothing was pasted, so your key was not changed.");return}
-localStorage.setItem(KEY,k);lab();alert("Key saved (ends ..."+k.slice(-4)+"). Testing it now…");
+let p=prov0(k),base="",model="";
+if(!p){p=(prompt("Which service is this key for? Type one of: gemini, openai, anthropic, openrouter, groq, mistral, custom","")||"").trim().toLowerCase();
+if(!p){alert("No service chosen, so nothing was saved.");return}
+if(p=="custom"){base=(prompt("Base URL of the OpenAI-compatible API (for example https://api.example.com/v1)","")||"").trim();model=(prompt("Model name that can read images","")||"").trim();if(!base||!model){alert("Base URL and model are both needed. Nothing was saved.");return}}}
+if(p!="custom"&&PV[p]){model=(prompt("Model name (leave empty to use the default: "+PV[p][1]+")","")||"").trim()}
+try{localStorage.setItem(KEY,k);localStorage.setItem("pm_prov",p);localStorage.setItem("pm_base",base);localStorage.setItem("pm_model",model)}catch(e){}
+lab();alert("Key saved for "+p+" (ends ..."+k.slice(-4)+"). Testing it now…");
 try{await window.claude.use("sample").then(sm=>sm.json('Return exactly this JSON: {"ok":true}',{}));alert("✅ The key works.")}catch(e){alert("⚠ The key is saved but the test failed: "+e.message)}};
 document.body.appendChild(b)})})();
 </script>
@@ -139,7 +158,7 @@ return r.sort((a,b)=>b.tot-a.tot||b.b-a.b||b.k-a.k||a.last-b.last)}
 const two=n=>String(n).padStart(2,"0");
 function head(){document.getElementById("tabs").innerHTML=Object.entries(TABS).map(([k,v])=>`<button class="${k==tab?"on":""}" onclick="tab='${k}';go()">${v}</button>`).join("")}
 function go(){head();setTimeout(()=>{if(tab=="teams")lgList()},0);const v=document.getElementById("view");
-if(tab=="teams")v.innerHTML=`<div class="card"><b>✨ AI import slot list</b><div class="hint">Upload the slot list image or paste the text. Teams get replaced and matches reset.</div><textarea id="sl" rows="4" placeholder="1.INDUS EMPIRE&#10;2.TS ESPORTS"></textarea><div class="row" style="margin-top:6px"><input type="file" id="sf" accept="image/*"><button class="btn p" onclick="imp()">Import</button></div><div class="hint" id="ist"></div></div><div class="card"><label style="display:block"><input type="checkbox" style="width:auto" ${S.lg?"checked":""} onchange="S.lg=this.checked;save();go()"> 🛡 Use team logos</label>${S.lg?'<div class="hint">Upload all logos at once. File names like "HF LION.png" help the matching. AI also reads text inside logos.</div><input type="file" id="lgf" accept="image/*" multiple><div class="row" style="margin-top:6px"><button class="btn p" onclick="lgMatch()">Match logos to teams</button><button class="btn" onclick="lgOrder()">Fill rest in slot order</button></div><div class="hint" id="lgs"></div><div id="lgl"></div>':''}</div><div class="card"><label>Organizer</label><input value="${S.org}" onchange="S.org=this.value;save()"><div class="hint">Team names (slot list)</div>`+
+if(tab=="teams")v.innerHTML=`<div class="card"><b>✨ AI import slot list</b><div class="hint">Upload the slot list image or paste the text. Teams get replaced and matches reset.</div><textarea id="sl" rows="4" placeholder="1.INDUS EMPIRE&#10;2.TS ESPORTS"></textarea><div class="row" style="margin-top:6px"><input type="file" id="sf" accept="image/*"><button class="btn p" onclick="imp()">Import</button><button class="btn" onclick="testAI()">Test AI</button></div><div class="hint" id="ist"></div></div><div class="card"><label style="display:block"><input type="checkbox" style="width:auto" ${S.lg?"checked":""} onchange="S.lg=this.checked;save();go()"> 🛡 Use team logos</label>${S.lg?'<div class="hint">Upload all logos at once. File names like "HF LION.png" help the matching. AI also reads text inside logos.</div><input type="file" id="lgf" accept="image/*" multiple><div class="row" style="margin-top:6px"><button class="btn p" onclick="lgMatch()">Match logos to teams</button><button class="btn" onclick="lgOrder()">Fill rest in slot order</button></div><div class="hint" id="lgs"></div><div id="lgl"></div>':''}</div><div class="card"><label>Organizer</label><input value="${S.org}" onchange="S.org=this.value;save()"><div class="hint">Team names (slot list)</div>`+
 S.teams.map((t,i)=>`<div class="row"><span>${two(i+1)}</span><input value="${t}" onchange="S.teams[${i}]=this.value;save()"></div>`).join("")+
 `<button class="btn" onclick="S.teams.push('Team '+(S.teams.length+1));S.pts.push(0);S.matches.forEach(m=>{m.p.push(0);m.k.push(0)});save();go()">+ Add team</button> <button class="btn" onclick="if(S.teams.length>2){S.teams.pop();S.pts.pop();S.matches.forEach(m=>{m.p.pop();m.k.pop()});save();go()}">− Remove last</button></div>`;
 if(tab=="pts")v.innerHTML=`<div class="card"><label>Points per kill</label><input type="number" value="${S.kp}" onchange="S.kp=+this.value;save()"><div class="hint">Placement points</div><div class="grid">`+
@@ -180,13 +199,15 @@ rr(x,0,cx-45,y+4,90,rh-8,10,j==4?T.c:T.b+"cc");x.fillStyle=j==4?"#000":"#fff";x.
 x.fillStyle="#ffffffaa";x.textAlign="center";x.font="600 22px "+FF;x.fillText(S.org+"  •  Per kill "+S.kp+" pt  •  Tie: Booyah › Kills › Last placement",W/2,H-45);
 document.getElementById("im").src=cv.toDataURL("image/png")}
 function setTeams(n){S.teams=n;while(S.pts.length<n.length)S.pts.push(0);S.pts=S.pts.slice(0,n.length);S.matches=[{p:n.map(_=>0),k:n.map(_=>0)}];S.cur=0;save();lgRestore();go()}
+async function testAI(){const st=document.getElementById("ist");st.textContent="Testing AI…";window.__aiErr="";
+try{const sm=await window.claude.use("sample");if(!sm){st.textContent="AI is not available here.";return}await sm.json('Return exactly this JSON: {"ok":true}',{});st.textContent="✅ AI works."}catch(e){st.textContent="⚠ "+(window.__aiErr||e.message||"AI failed")}}
 async function imp(){const st=document.getElementById("ist"),txt=document.getElementById("sl").value.trim(),f=document.getElementById("sf").files[0];
 if(!txt&&!f){st.textContent="Add an image or paste text first.";return}
-st.textContent="Reading with AI…";let names=null;
+st.textContent="Reading with AI…";window.__aiErr="";let names=null;
 try{const sm=await window.claude.use("sample");
 if(sm){const o={};if(f){if((await sm.limits()).images)o.images=[f]}
 if(txt||o.images){names=await sm.json("Extract the team slot list. Return ONLY a JSON array of team name strings in slot order, without slot numbers or emojis, keeping original spelling and casing."+(txt?"\n\n"+txt:""),o)}}}catch(e){}
-if(!Array.isArray(names)||!names.length){if(!txt){st.textContent="AI could not read the image here. Paste the text instead.";return}
+if(!Array.isArray(names)||!names.length){if(!txt){st.textContent="AI could not read the image."+(window.__aiErr?" AI said: "+window.__aiErr:" Paste the text instead.");return}
 names=txt.split(/\n/).map(l=>l.replace(/^[^\w]*\d+\s*[.)\-:]*\s*/,"").trim()).filter(Boolean)}
 names=names.map(x=>String(x).replace(/^\s*\d+\s*[.)\-:]*\s*/,"").trim()).filter(Boolean).slice(0,30);
 if(names.length<2){st.textContent="Found fewer than 2 teams.";return}
@@ -210,16 +231,17 @@ return `<div class="row" style="flex-wrap:wrap;background:var(--bg);border-radiu
 function addMiss(p){const pk=[0,1,2,3].map(i=>+document.getElementById("m"+p+"_"+i).value||0),ti=+document.getElementById("m"+p+"_t").value;
 RV.push({place:p,pk,players:"manual entry",pn:[],tag:"",flag:false,kills:sumA(pk),ti,info:"manual"});RV.sort((a,b)=>a.place-b.place);mapAll();rv()}
 async function aiSM(){try{const sm=await window.claude.use("sample");return sm&&(await sm.limits()).images?sm:null}catch(e){return null}}
-const RP="This is a Free Fire post-match scoreboard screenshot. Each numbered row is one squad with 4 players, each shown with an eliminations number right before the word Eliminations. Read only what is visible and never guess. Skip any squad row that is cut off so that fewer than 4 player numbers are visible. Return ONLY a JSON array of {place:number, tag:string (clan tag shared by the players, or empty), players:[4 player names], elims:[4 numbers, one per player]}. Do not add the numbers up.";
-const LP="This is a Free Fire custom room lobby screenshot. Team blocks are shown in a left and a right column; the team slot number is written in the middle of each 4-player block. Return ONLY a JSON array of {slot:number, players:[4 player names exactly as shown, top to bottom]} for every block whose 4 names are all visible. Skip partially visible blocks.";
+const RP="These are Free Fire post-match scoreboard screenshots, possibly several scrolled parts of the same list. List every squad exactly once. Each numbered row is one squad with 4 players, each shown with an eliminations number right before the word Eliminations. Read only what is visible and never guess. Skip any squad row that is cut off so that fewer than 4 player numbers are visible. Return ONLY a JSON array of {place:number, tag:string (clan tag shared by the players, or empty), players:[4 player names], elims:[4 numbers, one per player]}. Do not add the numbers up.";
+const LP="These are Free Fire custom room lobby screenshots, possibly several scrolled parts. List every team slot exactly once. Team blocks are shown in a left and a right column; the team slot number is written in the middle of each 4-player block. Return ONLY a JSON array of {slot:number, players:[4 player names exactly as shown, top to bottom]} for every block whose 4 names are all visible. Skip partially visible blocks.";
 const sumA=a=>a.reduce((q,v)=>q+v,0);
-async function readRes(sm,fs){const rd=async f=>{try{const r=await sm.json(RP,{images:[f],cache:false});return Array.isArray(r)?r:null}catch(e){return null}};const M={};
-await Promise.all(fs.map(async f=>{const [a,b]=S.dbl?await Promise.all([rd(f),rd(f)]):[await rd(f),null];(a||b||[]).forEach(r=>{const pl=+r.place,el=(r.elims||[]).map(Number);if(!pl||el.length!=4||el.some(isNaN))return;
+async function readRes(sm,fs){const rd=async()=>{try{const r=await sm.json(RP,{images:fs,cache:false});return Array.isArray(r)?r:null}catch(e){return null}};const M={};
+const [a,b]=S.dbl?await Promise.all([rd(),rd()]):[await rd(),null];
+(a||b||[]).forEach(r=>{const pl=+r.place,el=(r.elims||[]).map(Number);if(!pl||el.length!=4||el.some(isNaN))return;
 const o=a&&b?b.find(q=>+q.place==pl):null,oe=o?(o.elims||[]).map(Number):null,same=!!(oe&&oe.length==4&&oe.every((v,i)=>v==el[i]));
-const row={place:pl,pk:el,players:(r.players||[]).join(", "),pn:(r.players||[]).map(String),tag:r.tag||"",flag:S.dbl?!same:false};if(!M[pl]||(M[pl].flag&&!row.flag))M[pl]=row})}));
+const row={place:pl,pk:el,players:(r.players||[]).join(", "),pn:(r.players||[]).map(String),tag:r.tag||"",flag:S.dbl?!same:false};if(!M[pl]||(M[pl].flag&&!row.flag))M[pl]=row});
 return Object.values(M)}
 function addRows(rows){rows.forEach(r=>{const o={...r,kills:sumA(r.pk),ti:-1},k=RV.findIndex(z=>z.place==r.place);if(k<0)RV.push(o);else if(RV[k].flag&&!r.flag){o.ti=RV[k].ti;RV[k]=o}});RV.sort((a,b)=>a.place-b.place)}
-async function readLob(sm,fs){await Promise.all(fs.map(async f=>{try{const r=await sm.json(LP,{images:[f],cache:false});(Array.isArray(r)?r:[]).forEach(b=>{const sl=+b.slot,pl=(b.players||[]).map(String);if(sl&&pl.length==4&&!LBM[sl])LBM[sl]=pl})}catch(e){}}))}
+async function readLob(sm,fs){try{const r=await sm.json(LP,{images:fs,cache:false});(Array.isArray(r)?r:[]).forEach(b=>{const sl=+b.slot,pl=(b.players||[]).map(String);if(sl&&pl.length==4&&!LBM[sl])LBM[sl]=pl})}catch(e){}}
 function mapAll(){const used=new Set(RV.filter(r=>r.ti>=0).map(r=>r.ti+1)),C=[];
 RV.forEach((r,ri)=>{if(r.ti>=0)return;Object.entries(LBM).forEach(([sl,pl])=>{if(used.has(+sl))return;const ov=r.pn.filter(a=>pl.some(b=>sim(a,b)>=.75)).length;if(ov>=2)C.push([ri,+sl,ov])})});
 C.sort((a,b)=>b[2]-a[2]);const ur=new Set,us=new Set;
