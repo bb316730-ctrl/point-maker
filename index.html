@@ -13,7 +13,41 @@ prov0=k=>/^(AIza|AQ\.)/.test(k)?"gemini":k.startsWith("sk-ant")?"anthropic":k.st
 PV={openai:["https://api.openai.com/v1","gpt-4o-mini"],openrouter:["https://openrouter.ai/api/v1","google/gemini-2.5-flash"],groq:["https://api.groq.com/openai/v1","meta-llama/llama-4-scout-17b-16e-instruct"],mistral:["https://api.mistral.ai/v1","mistral-small-latest"]},b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(",")[1]);f.readAsDataURL(b)});
 const shrink=async f=>{try{const u=URL.createObjectURL(f),i=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=u});const sc=Math.min(1,1400/Math.max(i.width,i.height));if(sc==1&&f.size<400000)return f;const c=document.createElement("canvas");c.width=Math.round(i.width*sc);c.height=Math.round(i.height*sc);c.getContext("2d").drawImage(i,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b||f),"image/jpeg",.85))}catch(e){return f}};
 async function post(url,headers,body){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),60000);try{return await fetch(url,{method:"POST",headers,body:JSON.stringify(body),signal:ac.signal})}catch(e){throw new Error(e.name=="AbortError"?"AI took too long. Try fewer screenshots.":"No connection to the AI ("+e.message+")")}finally{clearTimeout(tm)}}
+let OCRW=null;
+async function ocrWorker(){if(OCRW)return OCRW;
+if(!window.Tesseract)await new Promise((res,rej)=>{const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";sc.onload=res;sc.onerror=()=>rej(new Error("Could not load the free reader. Check your internet."));document.head.appendChild(sc)});
+OCRW=await Tesseract.createWorker("eng");return OCRW}
+async function prep(f){const i=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error("Could not open that image"));im.src=URL.createObjectURL(f)});
+const sc=Math.min(2,2400/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*sc);c.height=Math.round(i.height*sc);const x=c.getContext("2d");x.drawImage(i,0,0,c.width,c.height);
+const d=x.getImageData(0,0,c.width,c.height),a=d.data;for(let k=0;k<a.length;k+=4){const g=.3*a[k]+.59*a[k+1]+.11*a[k+2],v=Math.min(255,Math.max(0,(255-g-50)*1.7));a[k]=a[k+1]=a[k+2]=v}x.putImageData(d,0,0);return c}
+const ON=t=>String(t).replace(/[Oo]/g,"0").replace(/[lI|]/g,"1");
+function entriesFrom(ws){const E=[],cy=q=>(q.bbox.y0+q.bbox.y1)/2,cx=q=>(q.bbox.x0+q.bbox.x1)/2;
+for(let i=0;i<ws.length;i++){const a=ws[i],b=ws[i+1],m=a.text.match(/^([0-9OolI|]{1,2})elim/i);
+if(m){E.push({v:+ON(m[1]),x:cx(a),y:cy(a)});continue}
+if(b&&/^[0-9OolI|]{1,2}$/.test(a.text)&&/^elim/i.test(b.text)&&Math.abs(cy(a)-cy(b))<(a.bbox.y1-a.bbox.y0))E.push({v:+ON(a.text),x:cx(a),y:cy(a)})}
+return E}
+function squadsFrom(E,W,H){const out=[];
+for(const half of [E.filter(e=>e.x<W/2),E.filter(e=>e.x>=W/2)]){const s=half.slice().sort((a,b)=>a.y-b.y),T=H*.018,L=[];
+s.forEach(e=>{const l=L[L.length-1];if(l&&Math.abs(e.y-l.y)<T){l.e.push(e);l.y=(l.y*(l.e.length-1)+e.y)/l.e.length}else L.push({y:e.y,e:[e]})});
+for(let i=0;i<L.length;){const a=L[i],b=L[i+1],pair=b&&b.y-a.y<H*.09;
+if(a.e.length==2&&pair&&b.e.length==2){out.push({pk:a.e.concat(b.e).map(e=>e.v),ok:true});i+=2}
+else{out.push({pk:a.e.concat(pair?b.e:[]).map(e=>e.v).concat([0,0,0,0]).slice(0,4),ok:false});i+=pair?2:1}}}
+return out}
+function mergeSq(rows,sq){let k=0;for(let L=Math.min(rows.length,sq.length);L>=1;L--){const A=rows.slice(-L).map(s=>s.pk.join()).join("|"),B=sq.slice(0,L).map(s=>s.pk.join()).join("|");if(A==B&&sq.slice(0,L).some(s=>s.pk.some(v=>v>0))){k=L;break}}return rows.concat(sq.slice(k))}
+async function ocrResults(fs){const w=await ocrWorker();let rows=[];
+for(const f of fs){const c=await prep(f),r=await w.recognize(c);rows=mergeSq(rows,squadsFrom(entriesFrom(r.data.words||[]),c.width,c.height))}
+return rows.map((s,i)=>({place:i+1,tag:"",players:s.ok?["P1","P2","P3","P4"]:["⚠ incomplete read","","",""],elims:s.pk}))}
+async function ocrSlots(fs){const w=await ocrWorker(),names=[];
+for(const f of fs){const c=await prep(f),r=await w.recognize(c);(r.data.lines||[]).forEach(l=>{const t=l.text.trim().replace(/^[^A-Za-z0-9]*\d{1,2}\s*[.):\-]*\s*/,"").trim();if(t.length>1&&!/slot\s*list/i.test(t))names.push(t)})}
+return names}
+async function ocrCall(prompt,o){const fs=(o&&o.images)||[];
+if(/Return exactly this JSON/.test(prompt))return{ok:true};
+if(/Extract the team slot list/i.test(prompt)&&fs.length)return await ocrSlots(fs);
+if(/post-match scoreboard/i.test(prompt)&&fs.length)return await ocrResults(fs);
+if(/lobby screenshots/i.test(prompt))return[];
+throw new Error("The free reader can't do this. Add an AI key with the key button for this feature.")}
 async function call(prompt,o){const key=(localStorage.getItem(KEY)||"").trim();if(!key)throw new Error("Add your AI key first (tap the key button)");
+if(LS("pm_prov")=="ocr")return await ocrCall(prompt,o);
 const imgs=[];for(const im of (o&&o.images)||[]){const b=await shrink(im);imgs.push({mime:b.type||"image/png",data:await b64(b)})}
 const full=prompt+"\n\nReturn only valid JSON. No explanations and no markdown.";let t=null;
 const prov=LS("pm_prov")||prov0(key)||"gemini";
@@ -46,11 +80,12 @@ if(C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins.Filesystem){const data
 const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=o.filename;document.body.appendChild(a);a.click();a.remove();return{status:"saved"}}
 window.claude={use:async n=>n=="sample"?{json,limits:async()=>({images:true})}:n=="downloads"?{save:saveFile}:null};
 window.addEventListener("DOMContentLoaded",()=>{const b=document.createElement("button");b.style.cssText="position:fixed;right:10px;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:99;padding:10px 14px;border-radius:12px;border:1px solid #888;background:#2563eb;color:#fff;font-size:14px";
-const lab=()=>{b.textContent=LS(KEY).trim()?"✅ AI key saved ("+(LS("pm_prov")||prov0(LS(KEY))||"gemini")+")":"🔑 AI key"};lab();
+const lab=()=>{b.textContent=LS("pm_prov")=="ocr"&&LS(KEY)?"✅ Free mode (no key)":LS(KEY).trim()?"✅ AI key saved ("+(LS("pm_prov")||prov0(LS(KEY))||"gemini")+")":"🔑 AI key"};lab();
 b.onclick=async()=>{const old=LS(KEY).trim();
 if(old&&!confirm("A key is already saved (ends ..."+old.slice(-4)+").\n\nTap OK to replace it, or Cancel to keep it."))return;
-const v=prompt("Paste your AI API key. Works with Gemini, OpenAI, Anthropic, OpenRouter, Groq, Mistral or any OpenAI-compatible service. Stored only on this phone.","");
+const v=prompt("Paste your AI API key. Works with Gemini, OpenAI, Anthropic, OpenRouter, Groq, Mistral or any OpenAI-compatible service. Stored only on this phone. Or type FREE to use the free on-device reader (no key, less accurate, first use downloads about 15 MB).","");
 if(v===null)return;const k=v.trim();if(!k){alert("Nothing was pasted, so your key was not changed.");return}
+if(k.toLowerCase()=="free"){try{localStorage.setItem(KEY,"free");localStorage.setItem("pm_prov","ocr");localStorage.setItem("pm_base","");localStorage.setItem("pm_model","")}catch(e){}lab();alert("Free mode is on. It reads slot lists and result screenshots on your phone. Always check the numbers. Team names are not matched automatically, so pick each team yourself.");return}
 let p=prov0(k),base="",model="";
 if(!p){p=(prompt("Which service is this key for? Type one of: gemini, openai, anthropic, openrouter, groq, mistral, custom","")||"").trim().toLowerCase();
 if(!p){alert("No service chosen, so nothing was saved.");return}
