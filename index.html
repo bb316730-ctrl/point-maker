@@ -46,7 +46,7 @@ if(/Extract the team slot list/i.test(prompt)&&fs.length)return await ocrSlots(f
 if(/post-match scoreboard/i.test(prompt)&&fs.length)return await ocrResults(fs);
 if(/lobby screenshots/i.test(prompt))return[];
 throw new Error("The free reader can't do this. Add an AI key with the key button for this feature.")}
-async function call(prompt,o){const key=(localStorage.getItem(KEY)||"").trim();if(!key)throw new Error("Add your AI key first (tap the key button)");
+async function call(prompt,o){const key=(localStorage.getItem(KEY)||"").trim();if(!key)return await ocrCall(prompt,o);
 if(LS("pm_prov")=="ocr")return await ocrCall(prompt,o);
 const imgs=[];for(const im of (o&&o.images)||[]){const b=await shrink(im);imgs.push({mime:b.type||"image/png",data:await b64(b)})}
 const full=prompt+"\n\nReturn only valid JSON. No explanations and no markdown.";let t=null;
@@ -80,7 +80,7 @@ if(C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins.Filesystem){const data
 const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=o.filename;document.body.appendChild(a);a.click();a.remove();return{status:"saved"}}
 window.claude={use:async n=>n=="sample"?{json,limits:async()=>({images:true})}:n=="downloads"?{save:saveFile}:null};
 window.addEventListener("DOMContentLoaded",()=>{const b=document.createElement("button");b.style.cssText="position:fixed;right:10px;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:99;padding:10px 14px;border-radius:12px;border:1px solid #888;background:#2563eb;color:#fff;font-size:14px";
-const lab=()=>{b.textContent=LS("pm_prov")=="ocr"&&LS(KEY)?"✅ Free mode (no key)":LS(KEY).trim()?"✅ AI key saved ("+(LS("pm_prov")||prov0(LS(KEY))||"gemini")+")":"🔑 AI key"};lab();
+const lab=()=>{b.textContent=LS("pm_prov")=="ocr"&&LS(KEY)?"✅ Free mode (no key)":LS(KEY).trim()?"✅ AI key saved ("+(LS("pm_prov")||prov0(LS(KEY))||"gemini")+")":"🆓 Free mode · add AI key"};lab();
 b.onclick=async()=>{const old=LS(KEY).trim();
 if(old&&!confirm("A key is already saved (ends ..."+old.slice(-4)+").\n\nTap OK to replace it, or Cancel to keep it."))return;
 const v=prompt("Paste your AI API key. Works with Gemini, OpenAI, Anthropic, OpenRouter, Groq, Mistral or any OpenAI-compatible service. Stored only on this phone. Or type FREE to use the free on-device reader (no key, less accurate, first use downloads about 15 MB).","");
@@ -175,9 +175,9 @@ const DEF={teams:["INDUS EMPIRE","TS ESPORTS","Iron Claws","Team Vortex","THE EX
 pts:[12,9,8,7,6,5,4,3,2,1,0,0],kp:1,cur:0,tpl:0,title:"PER MATCH",org:"XIT E-SPORTS",
 matches:[{p:[11,7,6,4,1,12,4,8,2,10,3,9],k:[5,9,4,9,20,0,18,7,4,0,0,7]}]};
 let S;try{S=JSON.parse(localStorage.getItem("pm1"))||DEF}catch(e){S=DEF}
-const save=()=>{try{localStorage.setItem("pm1",JSON.stringify(S))}catch(e){}};
+const save=()=>{lobStore();try{localStorage.setItem("pm1",JSON.stringify(S))}catch(e){}};
 const CAL0={rows:13,top:31,bot:83.2,rx:6.3,tx:37,bw:44,wx:66,px:73.9,kx:81.8,ox:92.4,fs:3.4,dark:1,lx:10,ls:0};
-S.cal=Object.assign({},CAL0,S.cal||{});S.tm=S.tm||"b";S.fl=S.fl||[];S.dq=S.dq==null?7680:S.dq;S.font=S.font||"auto";S.cvo=Object.assign({pad:.2,fs:1,col:"auto",box:0,pfx:1},S.cvo||{});S.ig=S.ig||"";S.wa=S.wa||"";
+S.cal=Object.assign({},CAL0,S.cal||{});S.tm=S.tm||"b";S.fl=S.fl||[];S.lobs=S.lobs&&S.lobs.length?S.lobs:[{name:"Lobby 1"}];S.li=S.li||0;S.view=S.view||"lobby";S.dq=S.dq==null?7680:S.dq;S.font=S.font||"auto";S.cvo=Object.assign({pad:.2,fs:1,col:"auto",box:0,pfx:1},S.cvo||{});S.ig=S.ig||"";S.wa=S.wa||"";
 const TPL=[{n:"XIT Blue",a:"#0a1a5c",b:"#1d4ed8",c:"#38bdf8",r:"#e5e7eb",t:"#fff"},
 {n:"Red Fury",a:"#1a0505",b:"#b91c1c",c:"#fb7185",r:"#fde2e2",t:"#fff"},
 {n:"Gold Dark",a:"#0b0b0b",b:"#a16207",c:"#fbbf24",r:"#fef3c7",t:"#fff"},
@@ -186,14 +186,14 @@ const TPL=[{n:"XIT Blue",a:"#0a1a5c",b:"#1d4ed8",c:"#38bdf8",r:"#e5e7eb",t:"#fff
 {n:"Purple Neon",a:"#12062b",b:"#6d28d9",c:"#c084fc",r:"#ede9fe",t:"#fff"}];
 let tab="match";
 const TABS={teams:"Teams",pts:"Points",match:"Match",out:"Standings"};
-function calc(){const r=S.teams.map((name,i)=>{let m=0,b=0,k=0,pp=0,last=99;
+function calc(){if(S.view=="all"&&S.lobs.length>1)return calcAll();const r=S.teams.map((name,i)=>{let m=0,b=0,k=0,pp=0,last=99;
 S.matches.forEach(x=>{const p=+x.p[i]||0;if(p>0){m++;if(p==1)b++;pp+=+S.pts[p-1]||0;last=p}k+=+x.k[i]||0});
-return{slot:i+1,name,m,b,k:k*S.kp,pp,tot:pp+k*S.kp,last}});
+return{slot:i+1,lg:LG[i],name,m,b,k:k*S.kp,pp,tot:pp+k*S.kp,last}});
 return r.sort((a,b)=>b.tot-a.tot||b.b-a.b||b.k-a.k||a.last-b.last)}
 const two=n=>String(n).padStart(2,"0");
 function head(){document.getElementById("tabs").innerHTML=Object.entries(TABS).map(([k,v])=>`<button class="${k==tab?"on":""}" onclick="tab='${k}';go()">${v}</button>`).join("")}
 function go(){head();setTimeout(()=>{if(tab=="teams")lgList()},0);const v=document.getElementById("view");
-if(tab=="teams")v.innerHTML=`<div class="card"><b>✨ AI import slot list</b><div class="hint">Upload the slot list image or paste the text. Teams get replaced and matches reset.</div><textarea id="sl" rows="4" placeholder="1.INDUS EMPIRE&#10;2.TS ESPORTS"></textarea><div class="row" style="margin-top:6px"><input type="file" id="sf" accept="image/*"><button class="btn p" onclick="imp()">Import</button><button class="btn" onclick="testAI()">Test AI</button></div><div class="hint" id="ist"></div></div><div class="card"><label style="display:block"><input type="checkbox" style="width:auto" ${S.lg?"checked":""} onchange="S.lg=this.checked;save();go()"> 🛡 Use team logos</label>${S.lg?'<div class="hint">Upload all logos at once. File names like "HF LION.png" help the matching. AI also reads text inside logos.</div><input type="file" id="lgf" accept="image/*" multiple><div class="row" style="margin-top:6px"><button class="btn p" onclick="lgMatch()">Match logos to teams</button><button class="btn" onclick="lgOrder()">Fill rest in slot order</button></div><div class="hint" id="lgs"></div><div id="lgl"></div>':''}</div><div class="card"><label>Organizer</label><input value="${S.org}" onchange="S.org=this.value;save()"><div class="hint">Team names (slot list)</div>`+
+if(tab=="teams")v.innerHTML=`${lobbyCard()}<div class="card"><b>✨ AI import slot list</b><div class="hint">Upload the slot list image or paste the text. Teams get replaced and matches reset.</div><textarea id="sl" rows="4" placeholder="1.INDUS EMPIRE&#10;2.TS ESPORTS"></textarea><div class="row" style="margin-top:6px"><input type="file" id="sf" accept="image/*"><button class="btn p" onclick="imp()">Import</button><button class="btn" onclick="testAI()">Test AI</button></div><div class="hint" id="ist"></div></div><div class="card"><label style="display:block"><input type="checkbox" style="width:auto" ${S.lg?"checked":""} onchange="S.lg=this.checked;save();go()"> 🛡 Use team logos</label>${S.lg?'<div class="hint">Upload all logos at once. File names like "HF LION.png" help the matching. AI also reads text inside logos.</div><input type="file" id="lgf" accept="image/*" multiple><div class="row" style="margin-top:6px"><button class="btn p" onclick="lgMatch()">Match logos to teams</button><button class="btn" onclick="lgOrder()">Fill rest in slot order</button></div><div class="hint" id="lgs"></div><div id="lgl"></div>':''}</div><div class="card"><label>Organizer</label><input value="${S.org}" onchange="S.org=this.value;save()"><div class="hint">Team names (slot list)</div>`+
 S.teams.map((t,i)=>`<div class="row"><span>${two(i+1)}</span><input value="${t}" onchange="S.teams[${i}]=this.value;save()"></div>`).join("")+
 `<button class="btn" onclick="S.teams.push('Team '+(S.teams.length+1));S.pts.push(0);S.matches.forEach(m=>{m.p.push(0);m.k.push(0)});save();go()">+ Add team</button> <button class="btn" onclick="if(S.teams.length>2){S.teams.pop();S.pts.pop();S.matches.forEach(m=>{m.p.pop();m.k.pop()});save();go()}">− Remove last</button></div>`;
 if(tab=="pts")v.innerHTML=`<div class="card"><label>Points per kill</label><input type="number" value="${S.kp}" onchange="S.kp=+this.value;save()"><div class="hint">Placement points</div><div class="grid">`+
@@ -209,14 +209,14 @@ if(tab=="out"){const up=S.tm=="up",cvm=S.tm=="cv";
 const modeCard='<div class="card"><label>Template mode</label><select onchange="S.tm=this.value;save();go()"><option value="b"'+(up||cvm?"":" selected")+'>Built-in layouts</option><option value="up"'+(up?" selected":"")+'>My uploaded template only</option><option value="cv"'+(cvm?" selected":"")+'>Rewrite a finished poster</option></select>'+(cvm?cvUI():"")+(up?'<div class="hint">Upload your blank template image. The standings are filled into its empty slots and nothing else is drawn.</div><div class="row"><input type="file" accept="image/*" onchange="pickTpl(this)"><button class="btn" onclick="clrTpl()">Clear</button></div>'+(UT?calUI():'<div class="hint">No template uploaded yet.</div>'):'')+'</div>';
 const bi=up||cvm?"":'<div class="card"><b>🖼 Branding</b><div class="hint">Logo (transparent PNG works best)</div><div class="row"><input type="file" accept="image/*" onchange="pickImg(this,\'pmlogo\',800)"><button class="btn" onclick="clr(\'pmlogo\')">Clear</button></div><div class="hint">Background image</div><div class="row"><input type="file" accept="image/*" onchange="pickImg(this,\'pmbg\',1600)"><button class="btn" onclick="clr(\'pmbg\')">Clear</button></div></div><div class="card"><label>Title</label><input value="'+esc(S.title)+'" onchange="S.title=this.value;save();draw()"><div class="hint">Template</div><select onchange="S.tpl=+this.value;save();draw()">'+TPL.map((t,i)=>'<option value="'+i+'"'+(i==S.tpl?" selected":"")+'>'+t.n+'</option>').join("")+'</select></div>';
 const pv='<canvas id="cv" width="1080" height="1350" style="display:none"></canvas><div'+(up||cvm?' style="position:sticky;top:0;z-index:5;background:var(--bg);padding:4px 0"':'')+'><img id="im" alt="standings"'+(up||cvm?' style="width:auto;max-width:100%;max-height:42vh;margin:0 auto"':'')+'></div><div class="row" style="margin-top:6px"><select id="dq" onchange="S.dq=+this.value;save()"><option value="0">Standard (preview size)</option><option value="3840">4K (3840 px)</option><option value="7680">8K (7680 px)</option></select><button class="btn p" onclick="dlPng()">⬇ Download PNG</button></div><div class="hint" id="dls">Text and shapes are redrawn at full size. Uploaded images are enlarged, not made sharper.</div>';
-v.innerHTML=(up||cvm)?pv+modeCard+fontUI():modeCard+bi+fontUI()+pv;{const q=document.getElementById("dq");if(q)q.value=String(S.dq)}if(cvm)fed(FI);draw()}}
+v.innerHTML=(up||cvm)?pv+viewCard()+modeCard+fontUI():viewCard()+modeCard+bi+fontUI()+pv;{const q=document.getElementById("dq");if(q)q.value=String(S.dq)}if(cvm)fed(FI);draw()}}
 function rr(x,c,X,Y,W,H,R,f){x.beginPath();x.roundRect(X,Y,W,H,R);x.fillStyle=f;x.fill()}
 function draw(cvO,K){K=K||1;setFonts();if(S.tm=="cv"){cvDraw(cvO,K);return}const cv=cvO||document.getElementById("cv"),x=cv.getContext("2d"),T=TPL[S.tpl],UM=S.tm=="up"&&UT,W=UM?UT.width:1080,H=UM?UT.height:1350;cv.width=Math.round(W*K);cv.height=Math.round(H*K);x.setTransform(cv.width/W,0,0,cv.height/H,0,0);x.imageSmoothingQuality="high";if(UM){tplL(x,W,H);if(!cvO)document.getElementById("im").src=cv.toDataURL("image/png");return}
 let g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,T.a);g.addColorStop(.55,T.b);g.addColorStop(1,T.a);x.fillStyle=g;x.fillRect(0,0,W,H);
 let rg=x.createRadialGradient(W/2,300,20,W/2,300,700);rg.addColorStop(0,T.c+"55");rg.addColorStop(1,"transparent");x.fillStyle=rg;x.fillRect(0,0,W,H);
 bgL(x,T,W,H);if(T.hero)heroL(x,T,W,H);else stdL(x,T,W,H);if(!cvO)document.getElementById("im").src=cv.toDataURL("image/png");return
 x.textBaseline="middle";x.textAlign="left";x.fillStyle=T.t;x.font="900 64px "+FT;x.fillText(S.org,60,100);
-x.textAlign="right";x.fillStyle="#fff";x.font="900 76px "+FT;x.fillText(S.title.toUpperCase(),W-60,85);
+x.textAlign="right";x.fillStyle="#fff";x.font="900 76px "+FT;x.fillText(TT(),W-60,85);
 x.fillStyle=T.c;x.fillText("STANDINGS",W-60,170);
 const cols=[["RANK",95],["TEAM NAME",190],["MATCH",610],["BOOYAH",715],["KILLS",825],["PLACE",920],["TOTAL",1010]];
 rr(x,0,40,235,W-80,56,12,T.b);x.fillStyle="#fff";x.font="700 22px "+FF;
@@ -326,7 +326,7 @@ function tplL(x,W,H){x.drawImage(UT,0,0,W,H);const c=S.cal,d=calc(),rows=Math.ma
 x.textBaseline="middle";x.fillStyle=c.dark?"#1a1a1a":"#ffffff";x.textAlign="center";
 d.slice(0,rows).forEach((t,i)=>{const y=(c.top+(c.bot-c.top)*i/(rows-1))*H/100;
 x.font="800 "+fs+"px "+FF;x.fillText(two(i+1),c.rx*W/100,y);
-let f=fs*1.05;x.font="800 "+f+"px "+FF;while(x.measureText(t.name).width>c.bw*W/100&&f>8){f-=1;x.font="800 "+f+"px "+FF}x.fillText(t.name,c.tx*W/100,y);if(S.lg&&c.ls>0&&LG[t.slot-1]){const s2=c.ls*W/100;lgDraw(x,LG[t.slot-1],c.lx*W/100-s2/2,y-s2/2,s2)}
+let f=fs*1.05;x.font="800 "+f+"px "+FF;while(x.measureText(t.name).width>c.bw*W/100&&f>8){f-=1;x.font="800 "+f+"px "+FF}x.fillText(t.name,c.tx*W/100,y);if(S.lg&&c.ls>0&&t.lg){const s2=c.ls*W/100;lgDraw(x,t.lg,c.lx*W/100-s2/2,y-s2/2,s2)}
 x.font="800 "+fs+"px "+FF;[[t.b,c.wx],[t.pp,c.px],[t.k,c.kx],[t.tot,c.ox]].forEach(a=>x.fillText(two(a[0]),a[1]*W/100,y))});
 x.font="700 "+fs*.85+"px "+FF;if(S.ig)x.fillText(S.ig,20*W/100,87.5*H/100);if(S.wa)x.fillText(S.wa,62.7*W/100,87.5*H/100)}
 try{const d=localStorage.getItem("pmtpl");if(d)ld(d,i=>{UT=i;if(tab=="out"&&S.tm=="up")go()})}catch(e){}
@@ -369,7 +369,7 @@ x.putImageData(out,x0,y0);
 let v=f.key=="name"?(o.pfx?t.slot+". ":"")+t.name:f.key=="booyah"?(t.b==0&&f.rank>3?"":two(t.b)):f.key=="pos"?two(t.pp):f.key=="kills"?two(t.k):two(t.tot);
 ops.push({f,v,col,h0,t})});
 let tx=x;if(cvO){cvO.width=Math.round(W*K);cvO.height=Math.round(H*K);tx=cvO.getContext("2d");tx.imageSmoothingQuality="high";tx.drawImage(nc,0,0,cvO.width,cvO.height);tx.setTransform(cvO.width/W,0,0,cvO.height/H,0,0)}
-tx.textBaseline="middle";ops.forEach(({f,v,col,h0,t})=>{if(f.key=="logo"){const lg=LG[t.slot-1];if(lg){const bw2=f.w/100*W,bh2=f.h/100*H,bs=Math.min(bw2,bh2);lgDraw(tx,lg,f.x/100*W+(bw2-bs)/2,f.y/100*H+(bh2-bs)/2,bs)}return}if(!v)return;let sz=h0*.9*o.fs;tx.font="800 "+sz+"px "+FF;const mw=Math.min(f.key=="name"?.55*W:f.w/100*W*1.6,W*.6);
+tx.textBaseline="middle";ops.forEach(({f,v,col,h0,t})=>{if(f.key=="logo"){const lg=t.lg;if(lg){const bw2=f.w/100*W,bh2=f.h/100*H,bs=Math.min(bw2,bh2);lgDraw(tx,lg,f.x/100*W+(bw2-bs)/2,f.y/100*H+(bh2-bs)/2,bs)}return}if(!v)return;let sz=h0*.9*o.fs;tx.font="800 "+sz+"px "+FF;const mw=Math.min(f.key=="name"?.55*W:f.w/100*W*1.6,W*.6);
 while(tx.measureText(v).width>Math.max(mw,f.w/100*W)&&sz>8){sz-=1;tx.font="800 "+sz+"px "+FF}
 tx.fillStyle=col;tx.textAlign=f.align;const ax=f.align=="left"?f.x:f.align=="right"?f.x+f.w:f.x+f.w/2;tx.fillText(v,ax/100*W,(f.y+f.h/2)/100*H+sz*.04)});
 if(o.box&&!cvO){x.lineWidth=Math.max(1,W/700);x.font="700 "+Math.max(9,W/90)+"px "+FF;S.fl.forEach((f,i)=>{x.strokeStyle=i==FI?"#22c55e":"#ef4444";x.strokeRect(f.x/100*W,f.y/100*H,f.w/100*W,f.h/100*H);x.fillStyle=x.strokeStyle;x.textAlign="left";x.fillText("#"+f.rank+f.key[0],f.x/100*W,f.y/100*H-3)})}
@@ -397,7 +397,7 @@ try{await dm.save({filename:"standings_"+used+"px.png",data:blob});st.textConten
 catch(e){st.textContent=(e&&e.code=="declined")?"Download cancelled.":(note+"Could not save the file: "+((e&&e.message)||"unknown error"))}}
 let LG=[],LGP=[];
 function lgDraw(x,im,X,Y,s){if(!im)return;const sc=Math.min(s/im.width,s/im.height),w=im.width*sc,h=im.height*sc;x.save();x.beginPath();x.roundRect(X,Y,s,s,s*.14);x.clip();x.fillStyle="rgba(0,0,0,.35)";x.fillRect(X,Y,s,s);x.drawImage(im,X+(s-w)/2,Y+(s-h)/2,w,h);x.restore()}
-function lgd(x,t,X,Y,s){if(S.lg&&LG[t.slot-1])lgDraw(x,LG[t.slot-1],X,Y,s)}
+function lgd(x,t,X,Y,s){if(S.lg&&t.lg)lgDraw(x,t.lg,X,Y,s)}
 function lgSync(){LG=[];LGP.forEach(p=>{if(p.ti>=0)LG[p.ti]=p.img});try{const o={};LGP.forEach(p=>{if(p.ti>=0)o[S.teams[p.ti]]=p.url});localStorage.setItem("pmlg",JSON.stringify(o))}catch(e){}}
 function lgRestore(){LGP=[];LG=[];let o={};try{o=JSON.parse(localStorage.getItem("pmlg"))||{}}catch(e){}
 Object.entries(o).forEach(([n,u])=>{const ti=S.teams.indexOf(n);if(ti<0)return;ld(u,im=>{LGP.push({name:n,url:u,img:im,ti});LG[ti]=im;if(tab=="teams")lgList();else if(tab=="out")draw()})})}
@@ -421,12 +421,32 @@ function lgDel(i){LGP.splice(i,1);lgSync();lgList()}
 function lgList(){const e=document.getElementById("lgl");if(!e)return;
 e.innerHTML=LGP.map((p,i)=>[p,i]).sort((a,b)=>(a[0].ti<0?99:a[0].ti)-(b[0].ti<0?99:b[0].ti)).map(([p,i])=>`<div class="row"><img src="${p.url}" alt="" style="width:44px;height:44px;object-fit:contain;border-radius:6px;background:rgba(127,127,127,.25)"><div style="flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</div><select style="width:130px" onchange="lgSet(${i},+this.value)"><option value="-1">— pick team —</option>${S.teams.map((t,j)=>`<option value="${j}" ${j==p.ti?"selected":""}>${esc(t)}</option>`).join("")}</select><button class="btn" onclick="lgDel(${i})">✕</button></div>`).join("")}
 lgRestore();
+function lobStore(){if(!S.lobs||!S.lobs.length){S.lobs=[{name:"Lobby 1"}];S.li=0}if(!S.lobs[S.li])S.lobs[S.li]={name:"Lobby "+(S.li+1)};Object.assign(S.lobs[S.li],{teams:S.teams,pts:S.pts,kp:S.kp,matches:S.matches,cur:S.cur})}
+function lobLoad(L){S.teams=L.teams;S.pts=L.pts;S.kp=L.kp;S.matches=L.matches;S.cur=L.cur||0}
+function lobSwitch(i){lobStore();S.li=i;lobLoad(S.lobs[i]);RV=[];LBM={};save();lgRestore();go()}
+function lobAdd(copy){lobStore();const n=S.teams.length,t=copy?S.teams.slice():S.teams.map((_,i)=>"Team "+(i+1));
+S.lobs.push({name:"Lobby "+(S.lobs.length+1),teams:t,pts:S.pts.slice(),kp:S.kp,matches:[{p:t.map(_=>0),k:t.map(_=>0)}],cur:0});lobSwitch(S.lobs.length-1)}
+function lobName(v){S.lobs[S.li].name=v.trim()||"Lobby "+(S.li+1);save();go()}
+let _da=0;
+function lobDel(b){if(S.lobs.length<2){b.textContent="Keep at least one lobby";return}
+if(!_da){_da=1;b.textContent="Tap again to delete";setTimeout(()=>{_da=0;if(b.isConnected)b.textContent="Delete lobby"},3000);return}
+_da=0;S.lobs.splice(S.li,1);S.li=0;lobLoad(S.lobs[0]);S.view="lobby";RV=[];LBM={};save();lgRestore();go()}
+function lobbyCard(){lobStore();return `<div class="card"><label>Lobby (day or group)</label><select onchange="lobSwitch(+this.value)">${S.lobs.map((L,i)=>`<option value="${i}" ${i==S.li?"selected":""}>${esc(L.name)}</option>`).join("")}</select>
+<label style="margin-top:8px;display:block">Lobby name</label><input value="${esc(S.lobs[S.li].name)}" onchange="lobName(this.value)">
+<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn p" onclick="lobAdd(1)">+ Lobby, same teams</button><button class="btn" onclick="lobAdd(0)">+ Lobby, new teams</button><button class="btn" onclick="lobDel(this)">Delete lobby</button></div>
+<div class="hint">Each lobby keeps its own teams and matches. Pick Overall on the Standings tab to combine them.</div></div>`}
+function viewCard(){if(S.lobs.length<2)return"";return `<div class="card"><label>Standings of</label><select onchange="S.view=this.value;save();go()"><option value="lobby" ${S.view!="all"?"selected":""}>This lobby: ${esc(S.lobs[S.li].name)}</option><option value="all" ${S.view=="all"?"selected":""}>Overall (all lobbies combined)</option></select></div>`}
+const TT=()=>S.view=="all"?"OVERALL":S.title.toUpperCase();
+function calcAll(){const M={},ord=[];lobStore();
+S.lobs.forEach(L=>{(L.teams||[]).forEach((name,ti)=>{if(!M[name]){M[name]={name,m:0,b:0,k:0,pp:0,last:99};ord.push(name)}const r=M[name];
+L.matches.forEach(x=>{const p=+x.p[ti]||0;if(p>0){r.m++;if(p==1)r.b++;r.pp+=+L.pts[p-1]||0;r.last=p}r.k+=(+x.k[ti]||0)*L.kp})})});
+return ord.map(n=>M[n]).filter(r=>r.m>0||r.k>0).map(r=>({...r,tot:r.pp+r.k})).sort((a,b)=>b.tot-a.tot||b.b-a.b||b.k-a.k||a.last-b.last).map((r,i)=>{const ix=S.teams.indexOf(r.name);return{...r,slot:ix>=0?ix+1:i+1,lg:ix>=0?LG[ix]:null}})}
 function bgL(x,T,W,H){if(!BG)return;const sc=Math.max(W/BG.width,H/BG.height),w=BG.width*sc,h=BG.height*sc;x.drawImage(BG,(W-w)/2,(H-h)/2,w,h);x.fillStyle=T.a+"99";x.fillRect(0,0,W,H)}
 function logoL(x,X,Y,w,h){if(!LOGO)return false;const sc=Math.min(w/LOGO.width,h/LOGO.height),iw=LOGO.width*sc,ih=LOGO.height*sc;x.drawImage(LOGO,X+(X>300?w-iw:0),Y+(h-ih)/2,iw,ih);return true}
 function poly(x,X,Y,w,h,c,f){x.beginPath();x.moveTo(X+c,Y);x.lineTo(X+w,Y);x.lineTo(X+w,Y+h);x.lineTo(X,Y+h);x.lineTo(X,Y+c);x.closePath();x.fillStyle=f;x.fill()}
 function stdL(x,T,W,H){const d=calc(),n=d.length;x.textBaseline="middle";
 if(!logoL(x,50,40,440,280)){x.textAlign="left";x.fillStyle="#fff";x.font="900 72px "+FT;x.fillText(S.org,60,180)}
-let fs=104;const tt=S.title.toUpperCase();x.font="900 "+fs+"px "+FT;while((x.measureText(tt).width>520||x.measureText("STANDINGS").width>520)&&fs>40){fs-=4;x.font="900 "+fs+"px "+FT}
+let fs=104;const tt=TT();x.font="900 "+fs+"px "+FT;while((x.measureText(tt).width>520||x.measureText("STANDINGS").width>520)&&fs>40){fs-=4;x.font="900 "+fs+"px "+FT}
 x.textAlign="right";x.fillStyle="#fff";x.fillText(tt,W-50,125);x.fillStyle=T.c;x.fillText("STANDINGS",W-50,125+fs*1.05);
 let g=x.createLinearGradient(40,0,W-40,0);g.addColorStop(0,T.b);g.addColorStop(1,T.c);poly(x,40,385,W-80,54,0,g);
 x.fillStyle="#fff";x.font="700 21px "+FF;x.textAlign="center";x.fillText("RANK",100,412);x.textAlign="left";x.fillText("TEAM NAME",230,412);
@@ -437,7 +457,7 @@ d.forEach((t,i)=>{const top=i<3,h=top?topH:restH,ix=top?0:24,X=40+ix;
 const pg=x.createLinearGradient(0,y,0,y+h);pg.addColorStop(0,T.b);pg.addColorStop(1,T.a);
 poly(x,X,y,80,h,14,pg);x.fillStyle="#fff";x.textAlign="center";x.font="800 "+(top?34:30)+"px "+FF;x.fillText(two(i+1),X+40,y+h/2+1);
 const sg=x.createLinearGradient(0,y,0,y+h);sg.addColorStop(0,"#ffffff");sg.addColorStop(.5,"#e5e7eb");sg.addColorStop(1,"#9ca3af");
-poly(x,X+92,y,540-ix-0,h,14,sg);x.fillStyle="#111827";x.textAlign="left";x.font="800 "+(top?36:30)+"px "+FF;{const lg=S.lg&&LG[t.slot-1],ls=h-12;if(lg)lgDraw(x,lg,X+104,y+6,ls);x.fillText(fit(t.name,lg?440-ls-8:440),lg?X+104+ls+14:X+130,y+h/2+1)}
+poly(x,X+92,y,540-ix-0,h,14,sg);x.fillStyle="#111827";x.textAlign="left";x.font="800 "+(top?36:30)+"px "+FF;{const lg=S.lg&&t.lg,ls=h-12;if(lg)lgDraw(x,lg,X+104,y+6,ls);x.fillText(fit(t.name,lg?440-ls-8:440),lg?X+104+ls+14:X+130,y+h/2+1)}
 [[t.m,0],[t.b,1],[t.k,2],[t.pp,3],[t.tot,4]].forEach(([v,j])=>{const bx=cx[j]-40+(j==4?ix*-1:0),bg=x.createLinearGradient(0,y,0,y+h);bg.addColorStop(0,j==4?T.c:T.b);bg.addColorStop(1,j==4?T.b:T.a);
 poly(x,bx,y,80,h,12,bg);x.fillStyle="#fff";x.textAlign="center";x.font="800 "+(top?32:28)+"px "+FF;x.fillText(j==1&&!v&&!top?"":two(v),bx+40,y+h/2+1)});
 y+=h+(top?10:6)});
@@ -445,7 +465,7 @@ x.fillStyle="#ffffffaa";x.textAlign="center";x.font="600 22px "+FF;x.fillText(S.
 function heroL(x,T,W,H){const d=calc(),n=d.length;x.textBaseline="middle";logoL(x,W-300,15,260,185);
 const fit=(t,w)=>{while(x.measureText(t).width>w&&t.length>3)t=t.slice(0,-1);return t};
 const box=(X,Y,w,h,t,fs,f,col)=>{rr(x,0,X,Y,w,h,12,f);x.fillStyle=col||"#fff";x.textAlign="center";x.font="800 "+fs+"px "+FF;x.fillText(t,X+w/2,Y+h/2)};
-x.textAlign="left";x.fillStyle="#fff";x.font="900 84px "+FT;x.fillText(S.title.toUpperCase(),50,80);x.fillStyle=T.c;x.fillText("STANDING",50,165);
+x.textAlign="left";x.fillStyle="#fff";x.font="900 84px "+FT;x.fillText(TT(),50,80);x.fillStyle=T.c;x.fillText("STANDING",50,165);
 x.textAlign="right";x.fillStyle="#fff";x.font="800 28px "+FF;if(!LOGO)x.fillText(S.org,W-50,60);
 const nm=(t,i,w,fs)=>{x.font="800 "+fs+"px "+FF;return fit((i+1)+".  "+t.slot+". "+t.name,w)};
 const stat=(l,v,X,Y)=>{x.fillStyle="#fff";x.textAlign="left";x.font="700 20px "+FF;x.fillText(l,X,Y+25);box(X+105,Y,80,50,two(v),26,T.c+"bb","#000")};
@@ -459,7 +479,7 @@ const hy=635;x.fillStyle="#fff";x.font="700 22px "+FF;x.textAlign="left";x.fillT
 [["B",640],["POS",760],["KILLS",870],["TOTAL",985]].forEach(a=>{x.textAlign="center";x.fillText(a[0],a[1],hy)});
 const rest=d.slice(3),rh=Math.min(84,Math.floor((H-120-665)/Math.max(rest.length,1)));
 rest.forEach((t,j)=>{const y=665+j*rh;rr(x,0,40,y,W-80,rh-8,14,T.b+"dd");x.fillStyle="#fff";x.textAlign="left";x.font="800 30px "+FF;x.fillText((j+4)+".",65,y+(rh-8)/2);
-x.font="800 30px "+FF;{const lg=S.lg&&LG[t.slot-1],ls=rh-16;if(lg)lgDraw(x,lg,198,y+4,ls);x.fillText(fit(t.slot+"."+t.name,400-(lg?ls+10:0)),lg?198+ls+12:200,y+(rh-8)/2)}
+x.font="800 30px "+FF;{const lg=S.lg&&t.lg,ls=rh-16;if(lg)lgDraw(x,lg,198,y+4,ls);x.fillText(fit(t.slot+"."+t.name,400-(lg?ls+10:0)),lg?198+ls+12:200,y+(rh-8)/2)}
 x.textAlign="center";[[t.b||"",640],[t.pp,760],[t.k,870],[t.tot,985]].forEach(a=>x.fillText(a[1]==640&&a[0]===""?"":two(a[0]),a[1],y+(rh-8)/2))});
 x.fillStyle="#ffffffaa";x.textAlign="center";x.font="600 22px "+FF;x.fillText(S.org+"  •  Per kill "+S.kp+" pt  •  Tie: Booyah › Kills › Last placement",W/2,H-45)}
 go();
