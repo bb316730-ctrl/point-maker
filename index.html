@@ -2251,6 +2251,30 @@ button:active { transform: scale(0.965); }
 .edit-drawer-btn .ed-l { display: inline-flex; align-items: center; gap: 8px; }
 .edit-drawer-btn .ed-l svg { color: var(--p-hi); }
 
+
+.sp-steps {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 14px;
+}
+.sp-step {
+  flex: 1; display: flex; align-items: center; gap: 7px; padding: 8px 10px;
+  border-radius: 12px; border: 1px solid var(--bd); background: var(--surface);
+  color: var(--mu); font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.sp-step.on {
+  border-color: var(--p-hi); color: var(--tx);
+  background: color-mix(in srgb, var(--p-hi) 16%, var(--surface-2));
+}
+.sp-step.done { border-color: color-mix(in srgb, var(--ok) 55%, var(--bd)); color: var(--tx); }
+.sp-snum {
+  width: 20px; height: 20px; border-radius: 50%; display: inline-flex;
+  align-items: center; justify-content: center; font-size: 11px; font-weight: 900;
+  background: var(--surface-2); color: var(--mu); flex: 0 0 auto;
+}
+.sp-step.on .sp-snum { background: var(--p-hi); color: #0b0a08; }
+.sp-step.done .sp-snum { background: var(--ok); color: #0b0a08; }
+.sp-panel { animation: spFade 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes spFade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
 </style>
 </head>
 <body>
@@ -4042,57 +4066,126 @@ function openSlotListGate(fromScan) {
 
 function scanPage(skipGate) {
   if (!skipGate && !S.slotConfirmed) { openSlotListGate(true); return; }
+  window.__spLobFiles = [];
+  window.__spResFiles = [];
+  window.__spStep = 1;
+  renderScanOverlay();
+}
+
+function renderScanOverlay() {
   const k = spKnown(), n = S.cur + 1, on = S.rl !== 0 && !!k;
-  let o = document.getElementById("spg"); if (o) o.remove();
-  o = document.createElement("div"); o.id = "spg"; o.className = "overlay";
-  o.innerHTML = `<div class="row" style="margin-bottom:16px">
+  const step = window.__spStep === 2 ? 2 : 1;
+  const lobCount = (window.__spLobFiles || []).length;
+  const resCount = (window.__spResFiles || []).length;
+  const lobReady = (on && k) || lobCount > 0;
+
+  let o = document.getElementById("spg");
+  if (!o) { o = document.createElement("div"); o.id = "spg"; o.className = "overlay"; document.body.appendChild(o); }
+
+  o.innerHTML = `<div class="row" style="margin-bottom:12px">
       <button type="button" class="btn sm" onclick="spClose()">${I.x} Close</button>
       <div class="grow"><b style="font-size:var(--t-lg)">Scan Match ${n}</b><div class="hint" style="margin:0">${esc(S.lobs[S.li]?.name || S.tn || "Pointr")} · ${modeLabel(S.mode || "squad")} · ${S.teams.length} slots</div></div>
       <button type="button" class="btn sm" onclick="spClose();openSlotListGate(true)">${I.tpl} Slot List</button>
     </div>
-    <label class="sp-drop">
-      <input type="file" id="spf" accept="image/*" multiple hidden onchange="spPick()">
-      <span class="sp-icon">${I.scan}</span>
-      <b>Add Result Screenshots</b>
-      <span class="hint" id="spn" style="margin:0">Every scrolled result page${k ? " (lobby remembered)" : ""}</span>
-      <div class="sp-thumbs" id="spt"></div>
-    </label>
-    <div class="card">
-      <div class="row" style="justify-content:space-between;margin:0">
-        <div class="grow"><b>${k ? "Remember Lobby" : "Lobby Screenshots"}</b><div class="hint" id="splt" style="margin:2px 0 0"></div></div>
-        ${k ? `<label class="switch"><input type="checkbox" id="spr" ${on ? "checked" : ""} onchange="spTog()"><i></i></label>` : ""}
+    <div class="sp-steps">
+      <button type="button" class="sp-step ${step === 1 ? "on" : (lobReady ? "done" : "")}" onclick="spGoStep(1)">
+        <span class="sp-snum">${lobReady && step === 2 ? "✓" : "1"}</span>
+        <span>Lobby Shots</span>
+      </button>
+      <button type="button" class="sp-step ${step === 2 ? "on" : ""}" onclick="spGoStep(2)">
+        <span class="sp-snum">2</span>
+        <span>Match End</span>
+      </button>
+    </div>` +
+    (step === 1 ? `
+    <div class="sp-panel" style="display:flex;flex-direction:column;flex:1">
+      ${k ? `<div class="card" style="margin-bottom:12px">
+        <div class="row" style="justify-content:space-between;margin:0">
+          <div class="grow"><b>Use Saved Lobby Roster</b><div class="hint" style="margin:2px 0 0">${on ? "Lobby slots remembered from earlier match." : "Turn on to reuse saved lobby, or upload new below."}</div></div>
+          <label class="switch"><input type="checkbox" id="spr" ${on ? "checked" : ""} onchange="S.rl=this.checked?1:0;save();renderScanOverlay()"><i></i></label>
+        </div>
+      </div>` : ""}
+      <label class="sp-drop" style="${on && k ? "opacity:0.55" : ""}">
+        <input type="file" id="spl" accept="image/*" multiple hidden onchange="spPickLob()">
+        <span class="sp-icon">${I.tpl}</span>
+        <b>${lobCount ? `${lobCount} Lobby Screenshot${lobCount > 1 ? "s" : ""} Added` : "Step 1: Add Lobby Screenshots"}</b>
+        <span class="hint" style="margin:0">${on && k ? "Optional — saved lobby is active" : "Upload room slot screenshots so teams match accurately"}</span>
+        <div class="sp-thumbs" id="splt"></div>
+      </label>
+      <div style="margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:12px">
+        <button type="button" class="btn p full" style="min-height:48px" ${lobReady ? "" : "disabled"} onclick="spGoStep(2)">Next: Match End Screenshots ${I.arrowR}</button>
+        <button type="button" class="btn full" onclick="spClose(true)">Enter Scores Manually</button>
       </div>
-      <div id="splb"></div>
-    </div>
-    <div style="margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:12px">
-      <button type="button" class="btn p full" id="spgo" style="min-height:48px" disabled onclick="spRead()">Read Match ${n}</button>
-      <button type="button" class="btn full" onclick="spClose(true)">Enter Scores Manually</button>
-    </div>`;
-  document.body.appendChild(o); spTog();
+    </div>` : `
+    <div class="sp-panel" style="display:flex;flex-direction:column;flex:1">
+      <label class="sp-drop">
+        <input type="file" id="spf" accept="image/*" multiple hidden onchange="spPickRes()">
+        <span class="sp-icon">${I.scan}</span>
+        <b>${resCount ? `${resCount} Match-End Screenshot${resCount > 1 ? "s" : ""} Added` : "Step 2: Add Match-End Screenshots"}</b>
+        <span class="hint" style="margin:0">Upload all scrolled post-match scoreboard pages</span>
+        <div class="sp-thumbs" id="spt"></div>
+      </label>
+      <div style="margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:12px">
+        <button type="button" class="btn p full" id="spgo" style="min-height:48px" ${resCount ? "" : "disabled"} onclick="spRead()">${I.scan} Read Match ${n}</button>
+        <button type="button" class="btn full" onclick="spGoStep(1)">${I.chevL} Back to Lobby Screenshots</button>
+      </div>
+    </div>`);
+
+  spDrawThumbs();
 }
-function spTog() {
-  const k = document.getElementById("spr") != null, on = spOn();
-  if (k) { S.rl = on ? 1 : 0; save(); }
-  document.getElementById("splt").textContent = k ? (on ? "Using saved lobby roster." : "Upload lobby screenshots below.") : "First time: add lobby screenshots so squads match automatically.";
-  document.getElementById("splb").innerHTML = on ? "" : `<label class="btn full" style="margin-top:10px;border-style:dashed"><input type="file" id="spl" accept="image/*" multiple hidden onchange="spPick()">Add Lobby Screenshots <span id="spln"></span></label>`;
-  spPick();
+
+function spGoStep(step) {
+  if (step === 2) {
+    const k = spKnown(), on = S.rl !== 0 && !!k;
+    const lobCount = (window.__spLobFiles || []).length;
+    if (!(on && k) && !lobCount) {
+      uiToast("Please add Lobby Screenshots first.");
+      return;
+    }
+  }
+  window.__spStep = step;
+  renderScanOverlay();
 }
-function spPick() {
+
+function spPickLob() {
+  const inp = document.getElementById("spl");
+  if (inp && inp.files.length) {
+    window.__spLobFiles = [...inp.files];
+    S.rl = 0; save();
+  }
+  renderScanOverlay();
+}
+
+function spPickRes() {
+  const inp = document.getElementById("spf");
+  if (inp && inp.files.length) window.__spResFiles = [...inp.files];
+  renderScanOverlay();
+}
+
+function spDrawThumbs() {
   (window.__spu || []).forEach(u => URL.revokeObjectURL(u));
-  const f = [...(document.getElementById("spf") || { files: [] }).files], l = document.getElementById("spl"), lf = l ? [...l.files] : [];
-  window.__spu = f.slice(0, 6).map(x => URL.createObjectURL(x));
-  document.getElementById("spt").innerHTML = window.__spu.map(u => `<img alt="" src="${u}">`).join("");
-  document.getElementById("spn").textContent = f.length ? `${f.length} screenshot${f.length > 1 ? "s" : ""} selected` : `Every scrolled result page${spKnown() ? " (lobby remembered)" : ""}`;
-  const ln = document.getElementById("spln"); if (ln) ln.textContent = lf.length ? `(${lf.length})` : "";
-  document.getElementById("spgo").disabled = !(f.length && (spOn() || lf.length));
+  window.__spu = [];
+  const step = window.__spStep === 2 ? 2 : 1;
+  const files = step === 1 ? (window.__spLobFiles || []) : (window.__spResFiles || []);
+  const box = document.getElementById(step === 1 ? "splt" : "spt");
+  if (!box || !files.length) return;
+  window.__spu = files.slice(0, 6).map(x => URL.createObjectURL(x));
+  box.innerHTML = window.__spu.map(u => `<img alt="" src="${u}">`).join("");
 }
+
 function spClose(manual) {
-  (window.__spu || []).forEach(u => URL.revokeObjectURL(u)); window.__spu = [];
+  (window.__spu || []).forEach(u => URL.revokeObjectURL(u));
+  window.__spu = [];
+  window.__spLobFiles = [];
+  window.__spResFiles = [];
   const o = document.getElementById("spg"); if (o) o.remove();
   if (manual) { tab = "match"; go(); }
 }
+
 function spRead() {
-  const f = [...document.getElementById("spf").files], l = document.getElementById("spl"), lf = l ? [...l.files] : [];
+  const f = window.__spResFiles || [];
+  const lf = window.__spLobFiles || [];
+  if (!f.length) { uiToast("Please add Match-End Screenshots."); return; }
   const mk = a => { const d = new DataTransfer(); a.forEach(x => d.items.add(x)); return d.files; };
   spClose();
   if (tab !== "match") { tab = "match"; go(); }
@@ -4101,17 +4194,22 @@ function spRead() {
   readSS();
 }
 
-const RP = "These are Free Fire post-match scoreboard screenshots, possibly several scrolled parts of the same list. List every squad exactly once. Each numbered row is one squad with 4 players, each shown with an eliminations number right before the word Eliminations. Read only what is visible and never guess. Skip any squad row that is cut off so that fewer than 4 player numbers are visible. Return ONLY a JSON array of {place:number, tag:string, players:[4 player names], elims:[4 numbers, one per player]}. Do not add the numbers up.";
-const LP = "These are Free Fire custom room lobby screenshots. List every team slot exactly once. Return ONLY a JSON array of {slot:number, players:[4 player names]} for every block whose 4 names are all visible.";
+function teamSizeForMode() { return S.mode === "solo" ? 1 : S.mode === "duo" ? 2 : 4; }
+const RP = "These are battle royale post-match scoreboard screenshots, possibly several scrolled parts of the same list. List every ranked entry (squad, duo, or solo) exactly once. Read only what is visible and never guess. Return ONLY a JSON array of {place:number, tag:string, players:[player names], elims:[numbers, one per player]}. Do not add the numbers up.";
+const LP = "These are battle royale custom room lobby screenshots. List every team/player slot exactly once. Return ONLY a JSON array of {slot:number, players:[player names]} for every slot whose names are visible.";
 const RSCH = { type:"ARRAY", items:{ type:"OBJECT", properties:{ place:{type:"INTEGER"}, tag:{type:"STRING"}, players:{type:"ARRAY",items:{type:"STRING"}}, elims:{type:"ARRAY",items:{type:"INTEGER"}} }, required:["place","players","elims"] } };
 const LSCH = { type:"ARRAY", items:{ type:"OBJECT", properties:{ slot:{type:"INTEGER"}, players:{type:"ARRAY",items:{type:"STRING"}} }, required:["slot","players"] } };
 
 async function readRes(fs) {
+  const sz = teamSizeForMode();
   const r = await window.pmAI.json(RP, { images: fs, schema: RSCH, fast: !S.dbl });
   const M = {};
   (Array.isArray(r) ? r : []).forEach(row => {
-    const pl = +row.place, el = (row.elims || []).map(Number);
-    if (!pl || el.length !== 4 || el.some(isNaN)) return;
+    const pl = +row.place, rawEl = (row.elims || []).map(Number);
+    if (!pl || !rawEl.length || rawEl.some(isNaN)) return;
+    if (sz === 4 && rawEl.length < 2) return;
+    const el = rawEl.slice(0, 4);
+    while (el.length < 4) el.push(0);
     M[pl] = { place: pl, pk: el, players: (row.players || []).join(", "), pn: (row.players || []).map(String), tag: row.tag || "", flag: false };
   });
   return Object.values(M);
@@ -4121,24 +4219,28 @@ function addRows(rows) {
     const o = { ...r, kills: sumA(r.pk), ti: -1 }, k = RV.findIndex(z => z.place === r.place);
     if (k < 0) RV.push(o); else if (RV[k].flag && !r.flag) { o.ti = RV[k].ti; RV[k] = o; }
   });
-  RV.sort((a, b) => a.place - b.place);
+  RV.sort((a, b) => a.place - a.place);
 }
 async function readLob(fs) {
   try {
     const r = await window.pmAI.json(LP, { images: fs, schema: LSCH, fast: true });
-    (Array.isArray(r) ? r : []).forEach(b => { const sl = +b.slot, pl = (b.players || []).map(String); if (sl && pl.length === 4 && !LBM[sl]) LBM[sl] = pl; });
+    (Array.isArray(r) ? r : []).forEach(b => {
+      const sl = +b.slot, pl = (b.players || []).map(String).filter(Boolean);
+      if (sl && pl.length >= 1 && !LBM[sl]) LBM[sl] = pl;
+    });
   } catch (e) {}
 }
 function mapAll() {
+  const minOv = teamSizeForMode() <= 2 ? 1 : 2;
   const used = new Set(RV.filter(r => r.ti >= 0).map(r => r.ti + 1)), C = [];
   RV.forEach((r, ri) => {
     if (r.ti >= 0) return;
-    Object.entries(LBM).forEach(([sl, pl]) => { if (used.has(+sl)) return; const ov = r.pn.filter(a => pl.some(b => sim(a, b) >= 0.75)).length; if (ov >= 2) C.push([ri, +sl, ov]); });
-    S.teams.forEach((t, ti) => { const pl = (S.ro || {})[t]; if (!pl || used.has(ti + 1)) return; const ov = r.pn.filter(a => pl.some(b => sim(a, b) >= 0.75)).length; if (ov >= 2) C.push([ri, ti + 1, ov]); });
+    Object.entries(LBM).forEach(([sl, pl]) => { if (used.has(+sl)) return; const ov = r.pn.filter(a => pl.some(b => sim(a, b) >= 0.75)).length; if (ov >= minOv) C.push([ri, +sl, ov]); });
+    S.teams.forEach((t, ti) => { const pl = (S.ro || {})[t]; if (!pl || used.has(ti + 1)) return; const ov = r.pn.filter(a => pl.some(b => sim(a, b) >= 0.75)).length; if (ov >= minOv) C.push([ri, ti + 1, ov]); });
   });
   C.sort((a, b) => b[2] - a[2]);
   const ur = new Set(), us = new Set();
-  C.forEach(([ri, sl, ov]) => { if (ur.has(ri) || us.has(sl) || sl > S.teams.length) return; RV[ri].ti = sl - 1; RV[ri].info = `Slot ${sl} (${ov}/4 matched)`; ur.add(ri); us.add(sl); });
+  C.forEach(([ri, sl, ov]) => { if (ur.has(ri) || us.has(sl) || sl > S.teams.length) return; RV[ri].ti = sl - 1; RV[ri].info = `Slot ${sl} (${ov}/${teamSizeForMode()} matched)`; ur.add(ri); us.add(sl); });
 }
 
 async function readSS() {
