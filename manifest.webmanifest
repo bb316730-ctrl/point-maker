@@ -1,1 +1,25 @@
-{"name":"Pointr - Esports Point Maker","short_name":"Pointr","start_url":"./","scope":"./","display":"standalone","background_color":"#0b1118","theme_color":"#0b1118","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]}
+{
+  "name": "Pointr \u2014 Esports Point Maker",
+  "short_name": "Pointr",
+  "description": "Host tournaments, scan match results, track MVP stats, and export broadcast-ready esports posters.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090907",
+  "theme_color": "#090907",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
