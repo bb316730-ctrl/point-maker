@@ -3225,7 +3225,7 @@ button, input, select, textarea {
 .chip-tog-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 6px; }
 .chip-tog {
   padding: 7px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer;
-  background: var(--surface-2); border: 1px solid var(--bd); color: var(--mu); transition: all .18s ease;
+  background: var(--surface-2); border: 1px solid var(--bd); color: var(--mu); transition: transform .18s ease, background-color .18s ease, border-color .18s ease, color .18s ease;
 }
 .chip-tog.on {
   background: rgba(var(--pg), .20); border-color: var(--p); color: var(--p-hi);
@@ -3393,21 +3393,15 @@ button, input, select, textarea {
   transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .topbar.topbar-stuck {
-  padding: 8px 12px;
-  margin-left: -12px;
-  margin-right: -12px;
-  background: color-mix(in srgb, var(--bg, #0d0c0a) 92%, transparent);
+  background: color-mix(in srgb, var(--bg, #0d0c0a) 96%, transparent);
   border-bottom-color: var(--bd);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.26);
 }
 .topbar .brand-text .bs {
-  transition: opacity 0.18s ease, max-height 0.18s ease;
-  max-height: 20px;
-  overflow: hidden;
+  transition: opacity 0.16s ease;
 }
 .topbar.topbar-stuck .brand-text .bs {
-  opacity: 0;
-  max-height: 0;
+  opacity: 0.72;
 }
 .pm-col-title {
   display: inline-flex;
@@ -3444,7 +3438,7 @@ button, input, select, textarea {
 
 /* 2. Frosted Floating Bottom Pill + Gliding Indicator + Shrink on Scroll + Focus Mode */
 .tabs {
-  transition: transform 0.24s var(--pm-spring), opacity 0.18s ease, padding 0.2s var(--pm-spring);
+  transition: transform 0.22s var(--pm-spring), opacity 0.18s ease;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
@@ -3485,28 +3479,10 @@ button, input, select, textarea {
   100% { transform: scale(1) translateY(0); }
 }
 
-/* Shrink-on-scroll compact mode */
+/* Shrink-on-scroll compact mode (100% GPU-composited, zero layout reflow) */
 .tabs.tabs-compact {
-  padding: 5px 6px;
-  transform: translateX(-50%) translateY(5px) scale(0.96);
-}
-.tabs.tabs-compact button {
-  padding: 7px 2px;
-  gap: 0;
-}
-.tabs button span:not(.tab-badge) {
-  max-height: 16px;
-  opacity: 1;
-  transition: max-height 0.18s ease, opacity 0.15s ease;
-}
-.tabs.tabs-compact button span:not(.tab-badge) {
-  max-height: 0;
-  opacity: 0;
-  overflow: hidden;
-}
-.tabs.tabs-compact button.cta-tab {
-  padding: 8px 4px;
-  transform: translateY(-2px);
+  transform: translateX(-50%) translateY(6px) scale(0.95);
+  opacity: 0.94;
 }
 
 /* Focus mode (cleanly hidden behind modals/editors) */
@@ -5107,7 +5083,19 @@ const TPL = [
   {n:"Vikendi Frost Split",    g:"bgmi", lay:"split",     a:"#061626", b:"#0284c7", c:"#7dd3fc", r:"#e0f2fe", t:"#fff", fx:"snow",     ch:"bgmi_squad4"},
   {n:"Miramar Bronze",         g:"bgmi", lay:"arena",     a:"#1c1008", b:"#9a3412", c:"#fdba74", r:"#ffedd5", t:"#fff", fx:"rays",     ch:"bgmi_squad_desert"},
   {n:"Robo Tactical",          g:"bgmi", lay:"cyber",     a:"#04111d", b:"#1d4ed8", c:"#38bdf8", r:"#e0f2fe", t:"#fff", fx:"scan",     ch:"bgmi_squad4", an:1},
-  {n:"Sanhok Jade HUD",        g:"bgmi", lay:"neon",      a:"#031712", b:"#0f766e", c:"#2dd4bf", r:"#ccfbf1", t:"#fff", fx:"hex",      ch:"pubg_sniper"}];
+  {n:"Sanhok Jade HUD",        g:"bgmi", lay:"neon",      a:"#031712", b:"#0f766e", c:"#2dd4bf", r:"#ccfbf1", t:"#fff", fx:"hex",      ch:"pubg_sniper"},
+  // ===== EXCLUSIVE PRO BROADCAST COLLECTION (6 Free Fire + 4 BGMI) =====
+  {n:"Pointr Obsidian Gold",   g:"ff",   pro:true, lay:"editorial", a:"#0a0907", b:"#b45309", c:"#fbbf24", r:"#fef3c7", t:"#fff", fx:"embers",  ch:"ff_squad_gold"},
+  {n:"Oni Bloodmoon Finals",   g:"ff",   pro:true, lay:"solo",      a:"#120406", b:"#991b1b", c:"#f87171", r:"#fee2e2", t:"#fff", fx:"embers",  ch:"ff_oni"},
+  {n:"Orion Eclipse LAN",      g:"ff",   pro:true, lay:"cyber",     a:"#070614", b:"#5b21b6", c:"#c084fc", r:"#f3e8ff", t:"#fff", fx:"hex",     ch:"ff_orion"},
+  {n:"Pyro Inferno Grand",     g:"ff",   pro:true, lay:"prism",     a:"#140704", b:"#c2410c", c:"#fb923c", r:"#ffedd5", t:"#fff", fx:"rays",    ch:"ff_pyro"},
+  {n:"Cyber Neon Masters",     g:"ff",   pro:true, lay:"cyber",     a:"#041014", b:"#0f766e", c:"#2dd4bf", r:"#ccfbf1", t:"#fff", fx:"scan",    ch:"ff_squad_neon"},
+  {n:"Arctic Frost Finals",    g:"ff",   pro:true, lay:"editorial", a:"#06101c", b:"#0369a1", c:"#38bdf8", r:"#e0f2fe", t:"#fff", fx:"snow",    ch:"ff_squad_arctic"},
+  {n:"BGIS Crown Obsidian",    g:"bgmi", pro:true, lay:"editorial", a:"#0a0907", b:"#a16207", c:"#facc15", r:"#fef9c3", t:"#fff", fx:"lights",  ch:"bgmi_pro"},
+  {n:"Miramar Apex Finals",    g:"bgmi", pro:true, lay:"prism",     a:"#160c06", b:"#b45309", c:"#fdba74", r:"#ffedd5", t:"#fff", fx:"rays",    ch:"bgmi_squad_desert"},
+  {n:"Erangel Tactical Pro",   g:"bgmi", pro:true, lay:"cyber",     a:"#070d14", b:"#1d4ed8", c:"#60a5fa", r:"#dbeafe", t:"#fff", fx:"grid",    ch:"bgmi_squad4"},
+  {n:"Sniper Elite Broadcast", g:"bgmi", pro:true, lay:"solo",      a:"#05120c", b:"#15803d", c:"#4ade80", r:"#dcfce7", t:"#fff", fx:"stripes", ch:"pubg_sniper"}
+];
 
 function isProTpl(tp) {
   if (!tp) return false;
@@ -5157,18 +5145,7 @@ const TABS = [
   ["out", "Standings", I.trophy, false],
   ["match", "Scan", I.scan, true],
   ["poster", "Posters", I.poster, false],
-  ["host", "Host", I.crown, false],
-  // ===== EXCLUSIVE PRO BROADCAST COLLECTION (6 Free Fire + 4 BGMI) =====
-  {n:"Pointr Obsidian Gold",   g:"ff",   pro:true, lay:"editorial", a:"#0a0907", b:"#b45309", c:"#fbbf24", r:"#fef3c7", t:"#fff", fx:"embers",  ch:"ff_squad_gold"},
-  {n:"Oni Bloodmoon Finals",   g:"ff",   pro:true, lay:"solo",      a:"#120406", b:"#991b1b", c:"#f87171", r:"#fee2e2", t:"#fff", fx:"embers",  ch:"ff_oni"},
-  {n:"Orion Eclipse LAN",      g:"ff",   pro:true, lay:"cyber",     a:"#070614", b:"#5b21b6", c:"#c084fc", r:"#f3e8ff", t:"#fff", fx:"hex",     ch:"ff_orion"},
-  {n:"Pyro Inferno Grand",     g:"ff",   pro:true, lay:"prism",     a:"#140704", b:"#c2410c", c:"#fb923c", r:"#ffedd5", t:"#fff", fx:"rays",    ch:"ff_pyro"},
-  {n:"Cyber Neon Masters",     g:"ff",   pro:true, lay:"cyber",     a:"#041014", b:"#0f766e", c:"#2dd4bf", r:"#ccfbf1", t:"#fff", fx:"scan",    ch:"ff_squad_neon"},
-  {n:"Arctic Frost Finals",    g:"ff",   pro:true, lay:"editorial", a:"#06101c", b:"#0369a1", c:"#38bdf8", r:"#e0f2fe", t:"#fff", fx:"snow",    ch:"ff_squad_arctic"},
-  {n:"BGIS Crown Obsidian",    g:"bgmi", pro:true, lay:"editorial", a:"#0a0907", b:"#a16207", c:"#facc15", r:"#fef9c3", t:"#fff", fx:"lights",  ch:"bgmi_pro"},
-  {n:"Miramar Apex Finals",    g:"bgmi", pro:true, lay:"prism",     a:"#160c06", b:"#b45309", c:"#fdba74", r:"#ffedd5", t:"#fff", fx:"rays",    ch:"bgmi_squad_desert"},
-  {n:"Erangel Tactical Pro",   g:"bgmi", pro:true, lay:"cyber",     a:"#070d14", b:"#1d4ed8", c:"#60a5fa", r:"#dbeafe", t:"#fff", fx:"grid",    ch:"bgmi_squad4"},
-  {n:"Sniper Elite Broadcast", g:"bgmi", pro:true, lay:"solo",      a:"#05120c", b:"#15803d", c:"#4ade80", r:"#dcfce7", t:"#fff", fx:"stripes", ch:"pubg_sniper"}
+  ["host", "Host", I.crown, false]
 ];
 
 function MSEL() { return S.mx >= 0 && S.matches[S.mx] ? [S.matches[S.mx]] : S.matches; }
@@ -5260,8 +5237,12 @@ function copyWhatsAppStandings() {
    ========================================================= */
 let lastTab = "";
 function head() {
+  if (typeof window.__pmHead === "function") {
+    try { window.__pmHead(); return; } catch (e) { console.error("Pointr head guard:", e); }
+  }
   const g = { pts: "home", teams: "home", logos: "home", pl: "out", slots: "out" }[tab] || tab;
-  document.getElementById("tabs").innerHTML = TABS.map(([k, label, ic, isCta]) =>
+  const _tabsEl = document.getElementById("tabs");
+  if (_tabsEl) _tabsEl.innerHTML = (Array.isArray(TABS) ? TABS.filter(x => Array.isArray(x) && x.length >= 3) : []).map(([k, label, ic, isCta]) =>
     `<button type="button" class="${k === g ? "on" : ""}${isCta ? " cta-tab" : ""}" onclick="${k === "host" ? "openRegModal('sched')" : `tab='${k}';go()`}">${ic}<span>${label}</span></button>`
   ).join("");
   const sb = document.getElementById("settingsTopBtn");
@@ -5270,6 +5251,7 @@ function head() {
     sb.style.color = tab === "settings" ? "var(--p-hi)" : "";
   }
 }
+window.head = head;
 function pgHead(t, s) { return `<div class="pgh"><h1>${t}</h1><p>${s}</p></div>`; }
 function segLobbyMgr() {
   return `<div class="seg"><button type="button" class="${tab === "teams" ? "on" : ""}" onclick="tab='teams';go()">Teams &amp; Slots</button><button type="button" class="${tab === "pts" ? "on" : ""}" onclick="tab='pts';go()">Scoring Rules</button><button type="button" class="${tab === "logos" ? "on" : ""}" onclick="tab='logos';go()">Logos &amp; Backup</button></div>`;
@@ -5380,41 +5362,61 @@ function addNewMatch() {
 
 function go() {
   const sameTab = tab === lastTab;
+  const prevTab = lastTab;
   const keepY = sameTab ? window.scrollY : 0;
-  if (tab !== "poster") animStop();
+  if (!sameTab && prevTab && typeof window.__pmSaveScroll === "function") {
+    try { window.__pmSaveScroll(prevTab, window.scrollY); } catch (_) {}
+  }
+  if (tab !== "poster") { try { animStop(); } catch (_) {} }
+  if (typeof TPL !== "undefined" && Array.isArray(TPL) && (!TPL[S.tpl])) S.tpl = 0;
   head();
   updateAiChip();
   updateAuthChip();
   const v = document.getElementById("view");
-  if (tab === "home") v.innerHTML = homeUI();
-  else if (tab === "match") { v.innerHTML = matchUI(); rv(); }
-  else if (tab === "pl") v.innerHTML = pgHead("Standings", "Live rankings, match breakdown, and player MVP race.") + segStandings() + plUI();
-  else if (tab === "slots") v.innerHTML = pgHead("Standings", "Live rankings, match breakdown, and player MVP race.") + lobbyBar() + segStandings() + slotsTabUI();
-  else if (tab === "out") v.innerHTML = pgHead("Standings", "Live rankings, match breakdown, and player MVP race.") + lobbyBar() + segStandings() + standingsTabUI();
-  else if (tab === "poster") {
-    v.innerHTML = pgHead("Poster Studio", `Swipe right on the poster to flip through ${TPL.length} pro layouts.`) + posterStudioUI();
-    const q = document.getElementById("dq");
-    if (q) q.value = String(S.dq);
-    if (S.tm === "cv") fed(FI);
-    bindPosterSwipe();
-    draw();
+  if (!v) return;
+  try {
+    if (tab === "home") v.innerHTML = homeUI();
+    else if (tab === "match") { v.innerHTML = matchUI(); rv(); }
+    else if (tab === "pl") v.innerHTML = pgHead("Standings", "Live rankings, match breakdown, and player MVP race.") + segStandings() + plUI();
+    else if (tab === "slots") v.innerHTML = pgHead("Standings", "Live rankings, match breakdown, and player MVP race.") + lobbyBar() + segStandings() + slotsTabUI();
+    else if (tab === "out") v.innerHTML = pgHead("Standings", "Live rankings, match breakdown, and player MVP race.") + lobbyBar() + segStandings() + standingsTabUI();
+    else if (tab === "poster") {
+      v.innerHTML = pgHead("Poster Studio", `Swipe right on the poster to flip through ${TPL.length} pro layouts.`) + posterStudioUI();
+      const q = document.getElementById("dq");
+      if (q) q.value = String(S.dq);
+      if (S.tm === "cv") fed(FI);
+      bindPosterSwipe();
+      draw();
+    }
+    else if (tab === "settings") v.innerHTML = settingsUI();
+    else if (tab === "teams") { v.innerHTML = teamsUI(); }
+    else if (tab === "logos") { v.innerHTML = logosUI(); setTimeout(() => { lgList(); regRefresh(); }, 0); }
+    else if (tab === "pts") v.innerHTML = ptsUI();
+  } catch (err) {
+    console.error("Pointr view error:", err);
+    v.innerHTML = `<div class="card" style="text-align:center;padding:28px 18px"><div style="font-weight:800;font-size:16px;margin-bottom:6px">View recovered safely</div><div class="hint" style="margin:0 0 14px">Something hiccuped while loading this screen. Your tournament data is safe.</div><button type="button" class="btn p" onclick="tab='home';go()">Return to Home</button></div>`;
   }
-  else if (tab === "settings") v.innerHTML = settingsUI();
-  else if (tab === "teams") { v.innerHTML = teamsUI(); }
-  else if (tab === "logos") { v.innerHTML = logosUI(); setTimeout(() => { lgList(); regRefresh(); }, 0); }
-  else if (tab === "pts") v.innerHTML = ptsUI();
 
   if (tab !== lastTab) {
     lastTab = tab;
     v.classList.add("pf");
     clearTimeout(v._p);
     v._p = setTimeout(() => v.classList.remove("pf"), 320);
-    window.scrollTo({ top: 0, behavior: "instant" });
+    const savedY = typeof window.__pmGetScroll === "function" ? window.__pmGetScroll(tab) : 0;
+    if (savedY > 0) {
+      requestAnimationFrame(() => window.scrollTo({ top: savedY, behavior: "instant" }));
+    } else {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
   } else if (keepY > 0) {
     window.scrollTo({ top: keepY, behavior: "instant" });
   }
-  cuRun();
+  try { cuRun(); } catch (_) {}
+  if (typeof window.__pmAfterGo === "function") {
+    try { window.__pmAfterGo(); } catch (_) {}
+  }
 }
+window.go = go;
 
 /* =========================================================
    HOME BENTO DASHBOARD
@@ -7679,11 +7681,25 @@ async function aiWorkerScan(files) {
   });
   let res;
   for (let attempt = 0; attempt < 2; attempt++) {
-    res = await fetch(POINTR_AI_WORKER + "?model=gemini-2.5-flash-lite", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body
-    });
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const tid = ctrl ? setTimeout(() => ctrl.abort(), 18000) : 0;
+    try {
+      res = await fetch(POINTR_AI_WORKER + "?model=gemini-2.5-flash-lite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        signal: ctrl ? ctrl.signal : undefined
+      });
+    } catch (fe) {
+      if (tid) clearTimeout(tid);
+      if (fe && fe.name === "AbortError") {
+        if (attempt === 1) throw new Error("Scan timed out on slow network. Please try again.");
+        continue;
+      }
+      throw fe;
+    } finally {
+      if (tid) clearTimeout(tid);
+    }
     if (res.status !== 503) break;
     await new Promise(r => setTimeout(r, 2000));
   }
@@ -13600,7 +13616,7 @@ if (!checkRegHash()) {
     if (!nav || _tabsBuilt) return;
     _tabsBuilt = true;
     nav.innerHTML = `<span class="tab-glider" aria-hidden="true"></span>` +
-      TABS.map(([k, label, ic, isCta]) => {
+      (Array.isArray(TABS) ? TABS.filter(x => Array.isArray(x) && x.length >= 3) : []).map(([k, label, ic, isCta]) => {
         const badge = (k === "host" || k === "out") ? `<span class="tab-badge" aria-hidden="true"></span>` : "";
         return `<button type="button" data-tab="${k}" class="${isCta ? "cta-tab" : ""}">${ic}<span>${label}</span>${badge}</button>`;
       }).join("");
@@ -13635,7 +13651,7 @@ if (!checkRegHash()) {
     }, { passive: true });
   }
 
-  window.head = function() {
+  window.__pmHead = function() {
     buildPersistentTabs();
     const g = TAB_ROOT[tab] || tab;
     const nav = document.getElementById("tabs");
@@ -13686,21 +13702,11 @@ if (!checkRegHash()) {
     if (card && (!e.relatedTarget || !card.contains(e.relatedTarget))) card.classList.remove("pm-lit");
   }, { passive: true });
 
-  // Clean, zero-flicker go() wrapper (no synchronous reflow, no card blinking!)
-  const _origGo = window.go;
-  window.go = function() {
-    const wasTab = _prevTab;
-    const changed = wasTab !== null && wasTab !== tab;
-    if (changed) _scrollMem[wasTab] = window.scrollY;
-    try { _origGo.apply(this, arguments); } catch (err) { console.error('Pointr view error:', err); }
+  // Direct hooks for go() (zero fragile window.go monkey-patching!)
+  window.__pmSaveScroll = function(t, y) { _scrollMem[t] = y; };
+  window.__pmGetScroll = function(t) { return _scrollMem[t] || 0; };
+  window.__pmAfterGo = function() {
     _prevTab = tab;
-
-    if (changed) {
-      const savedY = _scrollMem[tab] || 0;
-      if (savedY > 0) {
-        requestAnimationFrame(() => window.scrollTo({ top: savedY, behavior: "instant" }));
-      }
-    }
     requestAnimationFrame(initSegGliders);
   };
 
@@ -13764,6 +13770,33 @@ if (!checkRegHash()) {
     _mCard = null;
     _mOv = null;
   }, { passive: true });
+
+
+  // Global crash shield: never freeze on blank screen or stuck splash
+  window.addEventListener("error", ev => {
+    try {
+      console.error("Pointr runtime guard:", ev && (ev.message || ev.error));
+      const intro = document.getElementById("pointrIntro");
+      if (intro) intro.remove();
+      const v = document.getElementById("view");
+      if (v && !v.innerHTML.trim() && typeof window.go === "function") {
+        tab = "home";
+        window.go();
+      }
+    } catch (_) {}
+  });
+  window.addEventListener("unhandledrejection", ev => {
+    try {
+      console.error("Pointr async guard:", ev && ev.reason);
+    } catch (_) {}
+  });
+  // Splash failsafe: guarantee splash never blocks the app
+  setTimeout(() => {
+    const intro = document.getElementById("pointrIntro");
+    if (intro && !intro.classList.contains("out")) {
+      try { dismissPointrIntro(); } catch (_) { intro.remove(); }
+    }
+  }, 2600);
 
   setTimeout(() => {
     head();
