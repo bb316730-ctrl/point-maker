@@ -6840,23 +6840,51 @@ async function readSS() {
   try {
     let nameSheet = null;
     let lobbySlots = [];
+    let usedOnDevice = false;
+    const isBgmi = S.game === "bgmi";
 
-    if (!window.ffScan) throw new Error("AI scan engine unavailable.");
-    const out = await window.ffScan(fs, lf, (p, msg, pct) => scanStep(p, msg, pct));
-    if (!out || !out.rows || !out.rows.length) {
-      throw new Error("Could not detect scoreboard rows. Make sure the full result table is clearly visible, or use Manual scoring.");
+    const tryOnDevice = async () => {
+      if (!window.ffScan) return null;
+      const out = await window.ffScan(fs, lf, (p, msg, pct) => scanStep(p, msg, pct));
+      return (out && out.rows && out.rows.length) ? out : null;
+    };
+
+    let out = !isBgmi ? await tryOnDevice() : null;
+    if (out) {
+      usedOnDevice = true;
+      nameSheet = out.nameSheet || null;
+      lobbySlots = out.lobbySlots || [];
+      RV = out.rows.map(r => {
+        const pk = r.kills.slice(0, 4);
+        while (pk.length < 4) pk.push(0);
+        const ti = r.slot && r.slot <= S.teams.length ? r.slot - 1 : -1;
+        const ros = (ti >= 0 && S.ro && S.ro[S.teams[ti]]) || [];
+        return { place: r.place, pk, players: ros.length ? ros.join(", ") : (r.slot ? "Slot " + r.slot : "Unmatched"), pn: ros.slice(), tag: "", flag: r.doubt, kills: sumA(pk), ti };
+      });
+    } else {
+      // Cloud AI Worker for BGMI or Free Fire fallback (cropped/non-standard screens)
+      scanStep(2, isBgmi ? "Reading BGMI scoreboard with AI..." : "Switching to Smart AI fallback...", 55);
+      const aiRows = await aiWorkerScan(fs);
+      if (!aiRows || !aiRows.length) {
+        throw new Error("Could not detect scoreboard rows. Make sure the full result table is clearly visible, or use Manual scoring.");
+      }
+      RV = aiRows.map(r => {
+        const pk = (Array.isArray(r.pk) ? r.pk : [r.kills || 0]).map(v => Math.max(0, +v || 0)).slice(0, 4);
+        while (pk.length < 4) pk.push(0);
+        const pn = Array.isArray(r.players) ? r.players.map(s => String(s || "").trim()).filter(Boolean).slice(0, 4) : [];
+        return {
+          place: Math.max(1, +r.place || 1),
+          pk,
+          players: pn.length ? pn.join(", ") : (r.team || "Unmatched"),
+          pn,
+          tag: r.team || "",
+          flag: 0,
+          kills: sumA(pk),
+          ti: -1
+        };
+      });
     }
-    nameSheet = out.nameSheet || null;
-    lobbySlots = out.lobbySlots || [];
-    RV = out.rows.map(r => {
-      const pk = r.kills.slice(0, 4);
-      while (pk.length < 4) pk.push(0);
-      const ti = r.slot && r.slot <= S.teams.length ? r.slot - 1 : -1;
-      const ros = (ti >= 0 && S.ro && S.ro[S.teams[ti]]) || [];
-      return { place: r.place, pk, players: ros.length ? ros.join(", ") : (r.slot ? "Slot " + r.slot : "Unmatched"), pn: ros.slice(), tag: "", flag: r.doubt, kills: sumA(pk), ti };
-    });
-    const usedOnDevice = true;
-    // ALWAYS run active-squad matching (for BOTH On-Device OCR and AI!)
+
     window.__lastLobbySlots = lobbySlots;
     mapAll(lobbySlots);
 
@@ -6864,14 +6892,31 @@ async function readSS() {
     scanStep(4, "Triple-check verified!", 100);
     const sec = ((performance.now() - tStart) / 1000).toFixed(2);
     const verifiedCnt = RV.filter(r => !r.flag).length;
-    st.textContent = `⚡ Triple-checked ${RV.length} ${slotNoun(S.mode).toLowerCase()}s in ${sec}s (${verifiedCnt}/${RV.length} verified · AI Verified).`;
+    st.textContent = `⚡ Verified ${RV.length} ${slotNoun(S.mode).toLowerCase()}s in ${sec}s (${verifiedCnt}/${RV.length} matched · ${usedOnDevice ? "Instant AI" : "Cloud AI"}).`;
     rv();
 
-    // Run 100% on-device Tesseract OCR on cropped player name strips in background (zero cloud AI, zero hang!)
+    // Background player-name extraction for Free Fire on-device path
     if (usedOnDevice && nameSheet) {
       const teamMapByPlace = {}, killsByPlace = {};
       RV.forEach(r => { if (r.ti >= 0) { teamMapByPlace[r.place] = r.ti; killsByPlace[r.place] = r.pk; } });
       ocrPlayerNamesOnDevice(nameSheet, matchIdx, teamMapByPlace, killsByPlace);
+    } else if (!usedOnDevice && RV.length) {
+      // Save AI-extracted player names & kills directly into MVP tracker
+      try {
+        if (!S.pm) S.pm = {};
+        if (!S.pm[matchIdx]) S.pm[matchIdx] = {};
+        RV.forEach(r => {
+          if (r.ti < 0 || !r.pn || !r.pn.length) return;
+          const tn = S.teams[r.ti];
+          if (!tn) return;
+          r.pn.forEach((nm, pi) => {
+            if (!nm) return;
+            const k = +r.pk[pi] || 0;
+            S.pm[matchIdx][nm] = { t: tn, k };
+          });
+        });
+        save();
+      } catch (e) {}
     }
   } catch (e) {
     st.textContent = "Scan error: " + (e.message || "Could not read screenshots.");
@@ -6882,6 +6927,68 @@ async function readSS() {
   autoFinish();
 }
 
+const POINTR_AI_WORKER = "https://pointr-ai.bb316730.workers.dev";
+async function fileToResizedB64(file, maxSide) {
+  return new Promise((resolve, reject) => {
+    const rdr = new FileReader();
+    rdr.onerror = () => reject(new Error("Could not read image"));
+    rdr.onload = () => {
+      const im = new Image();
+      im.onerror = () => reject(new Error("Invalid image"));
+      im.onload = () => {
+        const sc = Math.min(1, (maxSide || 1280) / Math.max(im.width, im.height));
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(im.width * sc));
+        c.height = Math.max(1, Math.round(im.height * sc));
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        const url = c.toDataURL("image/jpeg", 0.82);
+        resolve(url.split(",")[1] || "");
+      };
+      im.src = rdr.result;
+    };
+    rdr.readAsDataURL(file);
+  });
+}
+async function aiWorkerScan(files) {
+  if (!files || !files.length) return [];
+  const gameName = S.game === "bgmi" ? "BGMI / PUBG Mobile" : "Free Fire";
+  const teamList = (S.teams || []).map((t, i) => `${i + 1}. ${t}`).join(", ");
+  const prompt = `Read this ${gameName} match result scoreboard screenshot(s). Return ONLY valid JSON: {"rows":[{"place":1,"team":"closest team name or blank","players":["player1","player2","player3","player4"],"pk":[3,2,1,0],"kills":6}]}. Known teams: ${teamList}. Extract every visible placement row accurately, with individual player kills in pk and total kills in kills.`;
+  const parts = [{ text: prompt }];
+  for (let i = 0; i < Math.min(files.length, 4); i++) {
+    const b64 = await fileToResizedB64(files[i], 1280);
+    if (b64) parts.push({ inline_data: { mime_type: "image/jpeg", data: b64 } });
+  }
+  const body = JSON.stringify({
+    contents: [{ parts }],
+    generationConfig: { responseMimeType: "application/json" }
+  });
+  let res;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    res = await fetch(POINTR_AI_WORKER + "?model=gemini-2.5-flash-lite", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body
+    });
+    if (res.status !== 503) break;
+    await new Promise(r => setTimeout(r, 2000));
+  }
+  if (!res || !res.ok) throw new Error("Smart AI is busy right now. Try again in a moment.");
+  const data = await res.json();
+  const txt = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
+    ? data.candidates[0].content.parts.map(p => p.text || "").join("") : "";
+  const clean = txt.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
+  const parsed = JSON.parse(clean);
+  const rows = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.rows) ? parsed.rows : []);
+  // Deduplicate by place
+  const byP = {};
+  rows.forEach(r => {
+    const p = +r.place || 0;
+    if (p >= 1 && !byP[p]) byP[p] = r;
+  });
+  return Object.values(byP).sort((a, b) => (+a.place || 0) - (+b.place || 0));
+}
+
 function humanFix() {
   if (!RV.length) return;
   const seen = {};
@@ -6889,6 +6996,16 @@ function humanFix() {
     if (r.ti < 0) return;
     if (seen[r.ti]) { r.ti = -1; r.flag = 1; } else seen[r.ti] = r.place;
   });
+  // Auto-fill the last remaining unmatched squad when exactly 1 row & 1 team remain
+  const unmatched = RV.filter(r => r.ti < 0);
+  if (unmatched.length === 1 && RV.length === S.teams.length) {
+    const used = new Set(RV.filter(r => r.ti >= 0).map(r => r.ti));
+    const remTeams = S.teams.map((_, i) => i).filter(i => !used.has(i));
+    if (remTeams.length === 1) {
+      unmatched[0].ti = remTeams[0];
+      unmatched[0].flag = 0;
+    }
+  }
   RV.sort((a, b) => a.place - b.place);
 }
 function scanClean() {
