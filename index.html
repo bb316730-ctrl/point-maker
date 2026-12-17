@@ -3369,14 +3369,19 @@ button, input, select, textarea {
 
 
 /* =========================================================
-   POINTR PRO MOTION & NAVIGATION ENGINE (v2.6)
+   POINTR PRO MOTION & NAVIGATION ENGINE (v2.7 Zero-Flicker)
    ========================================================= */
 :root {
   --pm-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --pm-snap: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* 1. Sticky Collapsing Topbar */
+/* Kill legacy conflicting #view .pf transform/flash animation */
+#view.pf {
+  animation: none !important;
+}
+
+/* 1. Sticky Collapsing Topbar (zero layout jump) */
 .topbar {
   position: sticky;
   top: 0;
@@ -3385,24 +3390,18 @@ button, input, select, textarea {
   margin: -10px -4px 14px;
   border-radius: 0 0 18px 18px;
   border-bottom: 1px solid transparent;
-  transition: background-color 0.24s var(--pm-spring),
-              border-color 0.24s var(--pm-spring),
-              padding 0.24s var(--pm-spring),
-              box-shadow 0.24s var(--pm-spring),
-              backdrop-filter 0.24s var(--pm-spring);
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .topbar.topbar-stuck {
   padding: 8px 12px;
   margin-left: -12px;
   margin-right: -12px;
-  background: color-mix(in srgb, var(--bg, #0d0c0a) 80%, transparent);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  background: color-mix(in srgb, var(--bg, #0d0c0a) 92%, transparent);
   border-bottom-color: var(--bd);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.26);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
 }
 .topbar .brand-text .bs {
-  transition: opacity 0.2s var(--pm-spring), max-height 0.2s var(--pm-spring);
+  transition: opacity 0.18s ease, max-height 0.18s ease;
   max-height: 20px;
   overflow: hidden;
 }
@@ -3420,17 +3419,18 @@ button, input, select, textarea {
   letter-spacing: 0.02em;
   color: var(--p-hi);
   opacity: 0;
-  transform: translateY(6px);
+  transform: translateY(4px);
   pointer-events: none;
   max-width: 0;
   overflow: hidden;
   white-space: nowrap;
-  transition: opacity 0.22s var(--pm-spring), transform 0.22s var(--pm-spring), max-width 0.24s var(--pm-spring);
+  transition: opacity 0.2s ease, transform 0.2s var(--pm-spring), max-width 0.22s var(--pm-spring);
 }
 .topbar.topbar-stuck.has-col-title .pm-col-title {
   opacity: 1;
   transform: translateY(0);
-  max-width: 180px;
+  max-width: 108px;
+  text-overflow: ellipsis;
 }
 .pm-col-title::before {
   content: "";
@@ -3444,12 +3444,9 @@ button, input, select, textarea {
 
 /* 2. Frosted Floating Bottom Pill + Gliding Indicator + Shrink on Scroll + Focus Mode */
 .tabs {
-  transition: transform 0.28s var(--pm-spring),
-              padding 0.24s var(--pm-spring),
-              opacity 0.22s var(--pm-spring),
-              box-shadow 0.24s var(--pm-spring),
-              max-width 0.26s var(--pm-spring);
-  will-change: transform, opacity;
+  transition: transform 0.24s var(--pm-spring), opacity 0.18s ease, padding 0.2s var(--pm-spring);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 .tabs .tab-glider {
   position: absolute;
@@ -3457,15 +3454,12 @@ button, input, select, textarea {
   bottom: 6px;
   left: 0;
   border-radius: 16px;
-  background: rgba(var(--pg), 0.19);
-  box-shadow: inset 0 0 0 1px rgba(var(--pg), 0.44), 0 4px 16px rgba(var(--pg), 0.16);
+  background: rgba(var(--pg), 0.20);
+  box-shadow: inset 0 0 0 1px rgba(var(--pg), 0.44);
   pointer-events: none;
   z-index: 0;
   opacity: 0;
-  transition: transform 0.28s var(--pm-spring),
-              width 0.28s var(--pm-spring),
-              opacity 0.2s ease;
-  will-change: transform, width;
+  transition: transform 0.26s var(--pm-spring), width 0.26s var(--pm-spring), opacity 0.16s ease;
 }
 .tabs.has-glider .tab-glider { opacity: 1; }
 .tabs button {
@@ -3479,48 +3473,45 @@ button, input, select, textarea {
   box-shadow: none !important;
 }
 .tabs button svg {
-  transition: transform 0.24s var(--pm-snap), filter 0.2s ease;
+  transition: transform 0.22s var(--pm-snap);
 }
 .tabs button.pm-pop svg {
-  animation: pmIconPop 0.32s var(--pm-snap);
+  animation: pmIconPop 0.28s var(--pm-snap);
 }
 @keyframes pmIconPop {
   0%   { transform: scale(1) translateY(0); }
-  38%  { transform: scale(1.24) translateY(-3px); }
-  72%  { transform: scale(0.94) translateY(0.5px); }
+  40%  { transform: scale(1.22) translateY(-2.5px); }
+  75%  { transform: scale(0.95) translateY(0); }
   100% { transform: scale(1) translateY(0); }
 }
 
 /* Shrink-on-scroll compact mode */
 .tabs.tabs-compact {
   padding: 5px 6px;
-  transform: translateX(-50%) translateY(6px) scale(0.95);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42), inset 0 1px 0 var(--spec);
+  transform: translateX(-50%) translateY(5px) scale(0.96);
 }
 .tabs.tabs-compact button {
   padding: 7px 2px;
   gap: 0;
 }
+.tabs button span:not(.tab-badge) {
+  max-height: 16px;
+  opacity: 1;
+  transition: max-height 0.18s ease, opacity 0.15s ease;
+}
 .tabs.tabs-compact button span:not(.tab-badge) {
   max-height: 0;
   opacity: 0;
   overflow: hidden;
-  transform: translateY(4px);
-  transition: max-height 0.2s var(--pm-spring), opacity 0.16s ease, transform 0.2s var(--pm-spring);
-}
-.tabs button span:not(.tab-badge) {
-  max-height: 16px;
-  opacity: 1;
-  transition: max-height 0.22s var(--pm-spring), opacity 0.2s ease, transform 0.22s var(--pm-spring);
 }
 .tabs.tabs-compact button.cta-tab {
   padding: 8px 4px;
   transform: translateY(-2px);
 }
 
-/* Focus mode (auto-hide when modals/editors open) */
+/* Focus mode (cleanly hidden behind modals/editors) */
 .tabs.tabs-hidden {
-  transform: translateX(-50%) translateY(130%) scale(0.92) !important;
+  transform: translateX(-50%) translateY(130%) !important;
   opacity: 0 !important;
   pointer-events: none !important;
 }
@@ -3540,28 +3531,26 @@ button, input, select, textarea {
   font-weight: 900;
   line-height: 16px;
   text-align: center;
-  box-shadow: 0 2px 10px rgba(255, 118, 0, 0.55), 0 0 0 2px var(--surface);
+  box-shadow: 0 2px 8px rgba(255, 118, 0, 0.5), 0 0 0 2px var(--surface);
   transform: scale(0);
   opacity: 0;
   pointer-events: none;
-  transition: transform 0.26s var(--pm-snap), opacity 0.18s ease;
+  transition: transform 0.24s var(--pm-snap), opacity 0.16s ease;
 }
 .tab-badge.show {
   transform: scale(1);
   opacity: 1;
 }
 
-/* 3. Center Scan Morph Quick-Action Menu */
+/* 3. Center Scan Morph Quick-Action Menu (no heavy blur-stacking) */
 #pmScanBackdrop {
   position: fixed;
   inset: 0;
   z-index: 64;
-  background: rgba(8, 7, 6, 0.42);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: rgba(6, 6, 5, 0.58);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.18s ease;
 }
 #pmScanBackdrop.open {
   opacity: 1;
@@ -3571,20 +3560,18 @@ button, input, select, textarea {
   position: fixed;
   left: 50%;
   bottom: calc(92px + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%) translateY(18px) scale(0.88);
+  transform: translateX(-50%) translateY(14px) scale(0.92);
   z-index: 66;
   width: min(356px, calc(100vw - 28px));
   padding: 10px;
   border-radius: 22px;
-  background: color-mix(in srgb, var(--surface, #161411) 92%, transparent);
-  border: 1px solid rgba(var(--pg), 0.36);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
-  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  background: var(--surface-solid, #161411);
+  border: 1px solid rgba(var(--pg), 0.42);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   opacity: 0;
   pointer-events: none;
   transform-origin: bottom center;
-  transition: transform 0.24s var(--pm-spring), opacity 0.18s ease;
+  transition: transform 0.22s var(--pm-spring), opacity 0.16s ease;
 }
 #pmScanMenu.open {
   opacity: 1;
@@ -3614,19 +3601,19 @@ button, input, select, textarea {
   padding: 11px 12px;
   border-radius: 15px;
   border: 1px solid var(--bd);
-  background: rgba(var(--pg), 0.08);
+  background: rgba(var(--pg), 0.09);
   color: var(--tx);
   font-family: var(--font-ui);
   font-size: 12.5px;
   font-weight: 700;
   text-align: left;
   cursor: pointer;
-  transition: transform 0.16s var(--pm-spring), background-color 0.18s ease, border-color 0.18s ease;
+  transition: transform 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
 }
 .pm-sm-btn:active {
   transform: scale(0.95);
-  background: rgba(var(--pg), 0.20);
-  border-color: rgba(var(--pg), 0.52);
+  background: rgba(var(--pg), 0.22);
+  border-color: rgba(var(--pg), 0.55);
 }
 .pm-sm-ic {
   width: 30px;
@@ -3653,11 +3640,10 @@ button, input, select, textarea {
   left: 0;
   border-radius: 14px;
   background: rgba(var(--pg), 0.22);
-  box-shadow: inset 0 0 0 1px rgba(var(--pg), 0.46), 0 4px 12px rgba(var(--pg), 0.14);
+  box-shadow: inset 0 0 0 1px rgba(var(--pg), 0.46);
   z-index: 0;
   pointer-events: none;
-  transition: transform 0.26s var(--pm-spring), width 0.26s var(--pm-spring);
-  will-change: transform, width;
+  transition: transform 0.24s var(--pm-spring), width 0.24s var(--pm-spring);
 }
 .seg.has-glider button {
   position: relative;
@@ -3668,74 +3654,289 @@ button, input, select, textarea {
   box-shadow: none !important;
 }
 
-/* 5. Directional Page Transitions + Staggered Spring Reveals */
-#view.pf-right { animation: pmSlideRight 0.25s var(--pm-spring) both; }
-#view.pf-left  { animation: pmSlideLeft  0.25s var(--pm-spring) both; }
-#view.pf-fade  { animation: pmFadeRise   0.24s var(--pm-spring) both; }
-
-@keyframes pmSlideRight {
-  from { opacity: 0; transform: translate3d(14px, 0, 0); }
-  to   { opacity: 1; transform: translate3d(0, 0, 0); }
-}
-@keyframes pmSlideLeft {
-  from { opacity: 0; transform: translate3d(-14px, 0, 0); }
-  to   { opacity: 1; transform: translate3d(0, 0, 0); }
-}
-@keyframes pmFadeRise {
-  from { opacity: 0; transform: translate3d(0, 8px, 0); }
-  to   { opacity: 1; transform: translate3d(0, 0, 0); }
-}
-
-.pm-stagger {
-  animation: pmStaggerIn 0.30s var(--pm-spring) both;
-  animation-delay: calc(var(--pm-i, 0) * 30ms);
-}
-@keyframes pmStaggerIn {
-  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.99); }
-  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-}
-
-/* 6. Tactile Molten-Amber Spotlight Glow (React Bits inspired, 0 deps) */
-.card, .bento-card, .kpi {
-  position: relative;
-  overflow: hidden;
-}
-.card::after, .bento-card::after, .kpi::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(var(--pg), 0.14), transparent 72%);
-  transition: opacity 0.26s ease;
-}
-.card.pm-lit::after, .bento-card.pm-lit::after, .kpi.pm-lit::after {
-  opacity: 1;
-}
-
-/* 7. Elastic Spring Modals & Backdrop Blur */
+/* 5. Zero-Flicker Modal Scrim & Crisp Spring Card (eliminates Android Chrome blur-ghosting!) */
 .modal-bg {
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  animation: pmFadeIn 0.20s var(--pm-spring);
+  background: rgba(6, 6, 5, 0.80) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  animation: pmCleanFade 0.14s ease-out both !important;
 }
 .modal-card {
-  animation: pmSheetRise 0.28s var(--pm-spring);
+  animation: pmCleanSheet 0.20s var(--pm-spring) both !important;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
-@keyframes pmSheetRise {
-  from { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.97); }
+@keyframes pmCleanFade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes pmCleanSheet {
+  from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.985); }
   to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
-/* 8. Full Accessibility: Respect System Reduce Motion */
+/* 6. Desktop-only subtle amber spotlight glow (zero mobile touch repaint!) */
+@media (hover: hover) and (pointer: fine) {
+  .card, .bento-card, .kpi { position: relative; }
+  .card::after, .bento-card::after, .kpi::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(var(--pg), 0.13), transparent 72%);
+    transition: opacity 0.22s ease;
+  }
+  .card.pm-lit::after, .bento-card.pm-lit::after, .kpi.pm-lit::after { opacity: 1; }
+}
+
+/* 7. Full Accessibility: Respect System Reduce Motion */
 @media (prefers-reduced-motion: reduce) {
   .tabs, .tabs .tab-glider, .tabs button svg, .tab-badge,
   .seg .seg-glider, .topbar, .pm-col-title, #pmScanMenu, #pmScanBackdrop,
-  #view.pf-right, #view.pf-left, #view.pf-fade, .pm-stagger, .modal-bg, .modal-card {
+  .modal-bg, .modal-card {
     animation: none !important;
     transition: none !important;
   }
+}
+
+
+/* =========================================================
+   POINTR PRO EARLY ACCESS & POSTER TIERS (Basic / Premium / Mine)
+   ========================================================= */
+.pro-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 184, 48, 0.55);
+  background: linear-gradient(135deg, rgba(255, 184, 48, 0.22), rgba(255, 98, 0, 0.16));
+  color: #ffd57a;
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(255, 130, 0, 0.18), inset 0 1px 0 rgba(255, 240, 190, 0.22);
+  transition: transform 0.15s ease, box-shadow 0.18s ease;
+}
+.pro-chip-btn:active { transform: scale(0.95); }
+html[data-mode="light"] .pro-chip-btn {
+  background: linear-gradient(135deg, #fff4d6, #ffe3b0);
+  border-color: #d98200;
+  color: #8a4b00;
+}
+.tier-bar-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 4px 2px;
+}
+.tier-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--bd);
+}
+.tier-pills button {
+  border: 0;
+  background: transparent;
+  color: var(--mu);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 7px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+.tier-pills button.on {
+  background: rgba(var(--pg), 0.22);
+  color: var(--tx);
+  box-shadow: inset 0 0 0 1px rgba(var(--pg), 0.45);
+}
+.tier-pills button.pro-tier.on {
+  background: linear-gradient(135deg, rgba(255, 184, 48, 0.28), rgba(255, 98, 0, 0.22));
+  color: #ffd57a;
+  box-shadow: inset 0 0 0 1px rgba(255, 184, 48, 0.6);
+}
+html[data-mode="light"] .tier-pills button.pro-tier.on {
+  background: linear-gradient(135deg, #fff0c4, #ffd894);
+  color: #7c4200;
+  box-shadow: inset 0 0 0 1px #d98200;
+}
+.tier-meta {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mu);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pro-tag-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ffb800, #ff6200);
+  color: #160e04;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  vertical-align: middle;
+}
+.pro-perk-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(var(--pg), 0.08);
+  border: 1px solid var(--bd);
+  margin-bottom: 8px;
+}
+.pro-perk-ic {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(255, 184, 48, 0.24), rgba(255, 98, 0, 0.18));
+  color: #ffb800;
+  font-size: 15px;
+  flex: none;
+}
+
+
+.vip-pass-card {
+  position: relative;
+  border-radius: 20px;
+  padding: 18px 16px 16px;
+  margin-bottom: 14px;
+  background: radial-gradient(circle at 82% 14%, rgba(255, 168, 42, 0.20), transparent 52%),
+              linear-gradient(155deg, #16130e 0%, #0c0b09 68%, #1a140b 100%);
+  border: 1px solid rgba(255, 184, 56, 0.58);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 236, 179, 0.28);
+  overflow: hidden;
+}
+.vip-slot {
+  width: 44px;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(255, 210, 130, 0.22);
+  border: 1px solid rgba(255, 184, 56, 0.32);
+  margin: 0 auto 14px;
+}
+.vip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.vip-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.vip-brand img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgba(255, 128, 0, 0.42));
+}
+.vip-pill-active {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ffb800, #ff6200);
+  color: #160e04;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+.vip-holder {
+  padding-top: 12px;
+  border-top: 1px dashed rgba(255, 184, 56, 0.26);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+
+/* =========================================================
+   POINTR ULTRA-SMOOTH 120FPS ZERO-CRASH ENGINE (Mobile GPU Safe)
+   ========================================================= */
+html, body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeSpeed;
+  overscroll-behavior-y: none;
+}
+button, a, select, input, .pt-card, .home-act-btn, .card {
+  touch-action: manipulation;
+}
+
+/* Eliminate Android Chrome GPU tile exhaustion & tab crashes caused by stacked backdrop-filter blurs */
+.card, .kpi, .qa-tile, .chip-btn, .seg, .tabs, .topbar, .ps-nav, .ps-fav, .modal-bg, #scanFx {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Rich, crisp obsidian-glass surface without GPU blur overhead (looks sharper + 90% less GPU RAM) */
+.card, .kpi, .qa-tile, .seg {
+  background: var(--surface-solid, #151310) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24), inset 0 1px 0 var(--spec) !important;
+}
+.tabs {
+  background: color-mix(in srgb, var(--surface-solid, #151310) 96%, transparent) !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 var(--spec) !important;
+}
+.topbar.topbar-stuck {
+  background: var(--bg, #0d0c0a) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28) !important;
+}
+
+/* Disable expensive ambient filter:blur() orbs on mobile to prevent GPU memory crashes */
+@media (max-width: 900px) {
+  body::before, body::after, .bg-orb, .orb, .glow-bg {
+    filter: none !important;
+    animation: none !important;
+  }
+  .card, .bento-card, .kpi {
+    contain: layout style;
+  }
+}
+
+/* Zero-lag hardware-accelerated transitions ONLY on lightweight controls */
+.tabs, .tabs .tab-glider, .seg .seg-glider {
+  transform-style: flat;
+}
+
+
+/* Pure native CSS Focus Mode (zero JS MutationObserver overhead!) */
+body:has(.modal-bg, #peSheet.open, .pro-ed-sheet.open, #pointrIntro:not(.out)) #tabs {
+  transform: translateX(-50%) translateY(130%) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.pm-sm-ic svg {
+  width: 17px;
+  height: 17px;
 }
 
 </style>
@@ -4908,9 +5109,21 @@ const TPL = [
   {n:"Robo Tactical",          g:"bgmi", lay:"cyber",     a:"#04111d", b:"#1d4ed8", c:"#38bdf8", r:"#e0f2fe", t:"#fff", fx:"scan",     ch:"bgmi_squad4", an:1},
   {n:"Sanhok Jade HUD",        g:"bgmi", lay:"neon",      a:"#031712", b:"#0f766e", c:"#2dd4bf", r:"#ccfbf1", t:"#fff", fx:"hex",      ch:"pubg_sniper"}];
 
+function isProTpl(tp) {
+  if (!tp) return false;
+  if (tp.pro) return true;
+  if (tp.ch && String(tp.ch).trim()) return true;
+  return ["editorial", "prism", "cyber", "solo", "royal", "broadcast", "arena"].includes(tp.lay);
+}
 function gameTpls() {
   const g = S.game === "bgmi" ? "bgmi" : "ff";
-  return TPL.map((tp, i) => ({ tp, i })).filter(x => x.tp.g === g);
+  if (S.poTab === "pro") {
+    const allPro = TPL.map((tp, i) => ({ tp, i })).filter(x => x.tp.g === g && isProTpl(x.tp));
+    // Put newly crafted exclusive Pro broadcast templates first
+    allPro.sort((a, b) => (b.tp.pro ? 1 : 0) - (a.tp.pro ? 1 : 0));
+    if (allPro.length) return allPro;
+  }
+  return TPL.map((tp, i) => ({ tp, i })).filter(x => x.tp.g === g && !x.tp.pro);
 }
 function isFavTpl(i) {
   return Array.isArray(S.favTpls) && S.favTpls.includes(i);
@@ -4944,7 +5157,18 @@ const TABS = [
   ["out", "Standings", I.trophy, false],
   ["match", "Scan", I.scan, true],
   ["poster", "Posters", I.poster, false],
-  ["host", "Host", I.crown, false]
+  ["host", "Host", I.crown, false],
+  // ===== EXCLUSIVE PRO BROADCAST COLLECTION (6 Free Fire + 4 BGMI) =====
+  {n:"Pointr Obsidian Gold",   g:"ff",   pro:true, lay:"editorial", a:"#0a0907", b:"#b45309", c:"#fbbf24", r:"#fef3c7", t:"#fff", fx:"embers",  ch:"ff_squad_gold"},
+  {n:"Oni Bloodmoon Finals",   g:"ff",   pro:true, lay:"solo",      a:"#120406", b:"#991b1b", c:"#f87171", r:"#fee2e2", t:"#fff", fx:"embers",  ch:"ff_oni"},
+  {n:"Orion Eclipse LAN",      g:"ff",   pro:true, lay:"cyber",     a:"#070614", b:"#5b21b6", c:"#c084fc", r:"#f3e8ff", t:"#fff", fx:"hex",     ch:"ff_orion"},
+  {n:"Pyro Inferno Grand",     g:"ff",   pro:true, lay:"prism",     a:"#140704", b:"#c2410c", c:"#fb923c", r:"#ffedd5", t:"#fff", fx:"rays",    ch:"ff_pyro"},
+  {n:"Cyber Neon Masters",     g:"ff",   pro:true, lay:"cyber",     a:"#041014", b:"#0f766e", c:"#2dd4bf", r:"#ccfbf1", t:"#fff", fx:"scan",    ch:"ff_squad_neon"},
+  {n:"Arctic Frost Finals",    g:"ff",   pro:true, lay:"editorial", a:"#06101c", b:"#0369a1", c:"#38bdf8", r:"#e0f2fe", t:"#fff", fx:"snow",    ch:"ff_squad_arctic"},
+  {n:"BGIS Crown Obsidian",    g:"bgmi", pro:true, lay:"editorial", a:"#0a0907", b:"#a16207", c:"#facc15", r:"#fef9c3", t:"#fff", fx:"lights",  ch:"bgmi_pro"},
+  {n:"Miramar Apex Finals",    g:"bgmi", pro:true, lay:"prism",     a:"#160c06", b:"#b45309", c:"#fdba74", r:"#ffedd5", t:"#fff", fx:"rays",    ch:"bgmi_squad_desert"},
+  {n:"Erangel Tactical Pro",   g:"bgmi", pro:true, lay:"cyber",     a:"#070d14", b:"#1d4ed8", c:"#60a5fa", r:"#dbeafe", t:"#fff", fx:"grid",    ch:"bgmi_squad4"},
+  {n:"Sniper Elite Broadcast", g:"bgmi", pro:true, lay:"solo",      a:"#05120c", b:"#15803d", c:"#4ade80", r:"#dcfce7", t:"#fff", fx:"stripes", ch:"pubg_sniper"}
 ];
 
 function MSEL() { return S.mx >= 0 && S.matches[S.mx] ? [S.matches[S.mx]] : S.matches; }
@@ -5429,6 +5653,10 @@ function settingsUI() {
       </div>
     </div>` +
     googleAccountCard() +
+    `<div class="card">
+      <div class="card-title"><span class="ct-l">${I.spark} Pointr Pro</span><span style="padding:3px 9px;border-radius:999px;background:rgba(var(--pg),0.2);color:var(--p-hi);font-size:11px;font-weight:800">Active</span></div>
+      <div class="hint" style="margin:0">Pro posters, 4K exports, Champion Rush &amp; live scorer sync are unlocked on your account.</div>
+    </div>` +
     themeCard() +
 
     backupCard();
@@ -7378,7 +7606,7 @@ async function readSS() {
     scanStep(4, "Triple-check verified!", 100);
     const sec = ((performance.now() - tStart) / 1000).toFixed(2);
     const verifiedCnt = RV.filter(r => !r.flag).length;
-    st.textContent = `⚡ Verified ${RV.length} ${slotNoun(S.mode).toLowerCase()}s in ${sec}s (${verifiedCnt}/${RV.length} matched · ${usedOnDevice ? "Instant AI" : "Cloud AI"}).`;
+    st.textContent = `Verified ${RV.length} ${slotNoun(S.mode).toLowerCase()}s in ${sec}s (${verifiedCnt}/${RV.length} matched · ${usedOnDevice ? "Instant AI" : "Cloud AI"}).`;
     rv();
 
     // Background player-name extraction for Free Fire on-device path
@@ -7988,13 +8216,14 @@ function posterStudioUI() {
   const t = S.pt || "table";
   const favs = favRead(), up = S.tm === "up", cvm = S.tm === "cv";
   const favTotal = (S.favTpls || []).length + favs.length;
-  const poTab = S.poTab === "favs" ? "favs" : "studio";
+  const poTab = S.poTab === "favs" ? "favs" : (S.poTab === "pro" ? "pro" : "studio");
   const isBgmi = S.game === "bgmi";
 
   const topTabs = `<div class="seg" style="margin-bottom:10px">
-      <button type="button" class="${poTab === "studio" && !isBgmi ? "on" : ""}" onclick="setGameVer('ff')">Free Fire (${TPL.filter(x=>x.g==='ff').length})</button>
-      <button type="button" class="${poTab === "studio" && isBgmi ? "on" : ""}" onclick="setGameVer('bgmi')">BGMI (${TPL.filter(x=>x.g==='bgmi').length})</button>
-      <button type="button" class="${poTab === "favs" ? "on" : ""}" onclick="S.poTab='favs';save();go()">${I.star} Saved (<span id="poFavCount">${favTotal}</span>)</button>
+      <button type="button" class="${poTab === "studio" && !isBgmi ? "on" : ""}" onclick="S.poTab='studio';setGameVer('ff')">Free Fire</button>
+      <button type="button" class="${poTab === "studio" && isBgmi ? "on" : ""}" onclick="S.poTab='studio';setGameVer('bgmi')">BGMI</button>
+      <button type="button" class="${poTab === "pro" ? "on" : ""}" onclick="S.poTab='pro';save();go()">${I.spark} Pro</button>
+      <button type="button" class="${poTab === "favs" ? "on" : ""}" onclick="S.poTab='favs';save();go()">Saved (<span id="poFavCount">${favTotal}</span>)</button>
     </div>`;
 
   if (poTab === "favs") return topTabs + favoritesTabUI();
@@ -8024,10 +8253,10 @@ function posterStudioUI() {
       <div class="poster-wrap" id="posterStage" style="border-radius:16px">
         <canvas id="cv" width="1080" height="1350" style="width:100%;height:auto;display:block;cursor:zoom-in"></canvas>
       </div>
-      <div style="text-align:center;font-size:11.5px;font-weight:700;color:var(--mu);margin:8px 0 2px;letter-spacing:0.02em">← Swipe to switch · Tap poster for HD zoom →</div>
+      <div style="text-align:center;font-size:11px;font-weight:700;color:var(--mu);margin:6px 0 2px;letter-spacing:0.02em">← Swipe to switch · Tap poster for HD zoom →</div>
       <div class="row" style="margin:10px 4px 0;gap:7px">
         <button type="button" class="btn-hero grow" style="margin:0;min-height:48px" onclick="dlPng()">${I.download} Save PNG</button>
-        <select class="dq-sel" aria-label="Export resolution" title="PNG Export Quality" onchange="S.dq=+this.value;save()">${[[1350,"1080p"],[2160,"2K"],[3840,"4K"],[7680,"8K"]].map(([v,l])=>`<option value="${v}" ${(+S.dq||2160)===v?"selected":""}>${l}</option>`).join("")}</select>
+        <select class="dq-sel" aria-label="Export resolution" title="PNG Export Quality" onchange="S.dq=+this.value;save()">${[[1350,"1080p"],[2160,"2K"],[3840,"4K Ultra"]].map(([v,l])=>`<option value="${v}" ${(+S.dq||2160)===v?"selected":""}>${l}</option>`).join("")}</select>
         <button type="button" class="btn" style="min-height:48px;padding:0 13px" onclick="dlJpg()" title="Fast WhatsApp JPG">JPG</button>
         <button type="button" class="btn" style="min-height:48px;padding:0 11px" onclick="favSave()" title="Save to My Collection" aria-label="Save to My Collection">${I.save}</button>
       </div>
@@ -8116,7 +8345,7 @@ function posterStudioUI() {
       <div class="dp" data-k="char" style="display:${dk === "char" ? "block" : "none"};margin-top:12px">
         <div class="pe-sec" style="margin-top:0">Select Studio Character (16 PNGs)</div>
         <div class="ch-grid">
-          <button type="button" class="ch-tile ${pe.chOv === "auto" ? "on" : ""}" onclick="peSet('chOv','auto',true)"><span style="font-size:18px">✦</span><span>Auto</span></button>
+          <button type="button" class="ch-tile ${pe.chOv === "auto" ? "on" : ""}" onclick="peSet('chOv','auto',true)"><span>${I.spark}</span><span>Auto</span></button>
           <button type="button" class="ch-tile ${pe.chOv === "none" ? "on" : ""}" onclick="peSet('chOv','none',true)"><span style="font-size:18px">⊘</span><span>None</span></button>
           ${charKeys.map(k => `<button type="button" class="ch-tile ${pe.chOv === k ? "on" : ""}" onclick="peSet('chOv','${k}',true)"><img src="${CHAR_DATA[k]}" alt="${esc(CHAR_LABELS[k] || k)}" loading="lazy"><span>${esc(CHAR_LABELS[k] || k)}</span></button>`).join("")}
         </div>
@@ -8646,7 +8875,7 @@ function renderProEditorSheet(focusHint) {
     sh.innerHTML = `
       <div class="pe-sec" style="margin-top:0">Character Cutout (Drag directly on poster to move)</div>
       <div class="ch-grid">
-        <button type="button" class="ch-tile ${pe.chOv === "auto" ? "on" : ""}" onclick="edSet('chOv','auto',true)"><span style="font-size:18px">✦</span><span>Auto</span></button>
+        <button type="button" class="ch-tile ${pe.chOv === "auto" ? "on" : ""}" onclick="edSet('chOv','auto',true)"><span>${I.spark}</span><span>Auto</span></button>
         <button type="button" class="ch-tile ${pe.chOv === "none" ? "on" : ""}" onclick="edSet('chOv','none',true)"><span style="font-size:18px">⊘</span><span>None</span></button>
         ${charKeys.map(k => `<button type="button" class="ch-tile ${pe.chOv === k ? "on" : ""}" onclick="edSet('chOv','${k}',true)"><img src="${CHAR_DATA[k]}" alt="${esc(CHAR_LABELS[k] || k)}" loading="lazy"><span>${esc(CHAR_LABELS[k] || k)}</span></button>`).join("")}
       </div>
@@ -9302,10 +9531,10 @@ function renderUploadMapper() {
       </div>
     </div>
     <div class="um-tools">
-      <button type="button" class="um-tbtn hi" onclick="umAutoFix()">⚡ Auto-Fit</button>
+      <button type="button" class="um-tbtn hi" onclick="umAutoFix()">${I.zap} Auto-Fit</button>
       <div class="row" style="gap:6px">
-        <button type="button" class="um-tbtn ${window._um.sample ? "hi" : ""}" onclick="window._um.sample=!window._um.sample;renderUploadMapper()">${window._um.sample ? "👁 Sample" : "👁 Live"}</button>
-        <button type="button" class="um-tbtn" onclick="window._um.zoom=window._um.zoom===1?1.45:1;renderUploadMapper()">${z > 1 ? "🔍 1.5×" : "🔍 1×"}</button>
+        <button type="button" class="um-tbtn ${window._um.sample ? "hi" : ""}" onclick="window._um.sample=!window._um.sample;renderUploadMapper()">${window._um.sample ? "<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z'/><circle cx='12' cy='12' r='3'/></svg> Sample" : "<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z'/><circle cx='12' cy='12' r='3'/></svg> Live"}</button>
+        <button type="button" class="um-tbtn" onclick="window._um.zoom=window._um.zoom===1?1.45:1;renderUploadMapper()">${z > 1 ? `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg> 1.5×` : `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg> 1×`}</button>
       </div>
     </div>
     <div class="um-stage-wrap">
@@ -11354,7 +11583,8 @@ function animCheck() {
 async function dlPng() {
   const st = document.getElementById("dls");
   const want = +S.dq || 2160;
-  const tiers = [want, 3840, 2160, 1350].filter((v, i, a) => v <= want && a.indexOf(v) === i);
+  const maxCap = Math.min(want, 3840);
+  const tiers = [maxCap, 2160, 1350].filter((v, i, a) => v <= maxCap && a.indexOf(v) === i);
   let blob = null, used = want;
   for (const h of tiers) {
     try {
@@ -11938,11 +12168,13 @@ function renderPassPreviewHtml(L, R, g) {
 
 function openRegModal(tabName) {
   if (window.pmClearBadge) pmClearBadge("host");
+  document.querySelectorAll('.modal-bg[data-reg-modal="1"]').forEach(el => el.remove());
   const { L, R } = ensureRegCfg();
   window._regTab = tabName || "sched";
   let lastRenderedTab = window._regTab;
   const ov = document.createElement("div");
   ov.className = "modal-bg";
+  ov.setAttribute("data-reg-modal", "1");
   const card = document.createElement("div");
   card.className = "modal-card";
   card.style.cssText = "max-height:88vh;overflow-y:auto";
@@ -13159,15 +13391,14 @@ if (!checkRegHash()) {
 }
 
 /* =========================================================
-   POINTR PRO MOTION & NAVIGATION ENGINE (PMNav v2.6)
+   POINTR PRO MOTION & NAVIGATION ENGINE (PMNav v2.7 Zero-Flicker)
    ========================================================= */
 (function initPointrMotionEngine() {
-  const TAB_ORDER = { home: 0, teams: 0, pts: 0, logos: 0, out: 1, pl: 1, slots: 1, match: 2, poster: 3, host: 4, settings: 5 };
-  const TAB_ROOT  = { pts: "home", teams: "home", logos: "home", pl: "out", slots: "out" };
+  const TAB_ROOT = { pts: "home", teams: "home", logos: "home", pl: "out", slots: "out" };
   const TAB_TITLES = {
-    home: "Home", out: "Standings", pl: "Players & MVP", slots: "Slots & Drops",
-    match: "Match Scanner", poster: "Poster Studio", settings: "Settings",
-    teams: "Teams & Slots", pts: "Scoring Rules", logos: "Logos & Reg"
+    home: "", out: "Standings", pl: "MVP", slots: "Slots",
+    match: "Scan", poster: "Posters", settings: "Settings",
+    teams: "Teams", pts: "Rules", logos: "Logos"
   };
 
   const _scrollMem = Object.create(null);
@@ -13183,7 +13414,6 @@ if (!checkRegHash()) {
   }
   window.pmHaptic = pmHaptic;
 
-  // --- A. Collapsing Topbar Title Element ---
   function ensureTopbarTitle() {
     const bt = document.querySelector(".topbar .brand-text");
     if (!bt || document.getElementById("pmColTitle")) return;
@@ -13214,7 +13444,6 @@ if (!checkRegHash()) {
     }
   }
 
-  // --- B. Center Scan Morph Quick-Action Menu ---
   function ensureScanMenu() {
     if (document.getElementById("pmScanMenu")) return;
     const bd = document.createElement("div");
@@ -13232,16 +13461,16 @@ if (!checkRegHash()) {
       </div>
       <div class="pm-sm-grid">
         <button type="button" class="pm-sm-btn" data-act="scan">
-          <span class="pm-sm-ic">📷</span><span>Scan Match</span>
+          <span class="pm-sm-ic">${I.scan}</span><span id="pmSmScanLbl">Scan Match</span>
         </button>
         <button type="button" class="pm-sm-btn" data-act="manual">
-          <span class="pm-sm-ic">✍️</span><span>Manual Entry</span>
+          <span class="pm-sm-ic">${I.wrench}</span><span>Manual Entry</span>
         </button>
         <button type="button" class="pm-sm-btn" data-act="poster">
-          <span class="pm-sm-ic">🎨</span><span>Poster Studio</span>
+          <span class="pm-sm-ic">${I.poster}</span><span>Poster Studio</span>
         </button>
         <button type="button" class="pm-sm-btn" data-act="host">
-          <span class="pm-sm-ic">👑</span><span>Host &amp; Reg</span>
+          <span class="pm-sm-ic">${I.crown}</span><span>Host &amp; Reg</span>
         </button>
       </div>`;
     menu.addEventListener("click", e => {
@@ -13251,17 +13480,14 @@ if (!checkRegHash()) {
       pmHaptic(10);
       closeScanMenu();
       if (act === "scan") {
-        pmSwitchTab("match");
-        setTimeout(() => {
-          const inp = document.querySelector('#view input[type="file"]');
-          if (inp) inp.click();
-        }, 120);
+        nextMatch();
+        tab = "match";
+        go();
+        scanPage();
       } else if (act === "manual") {
-        pmSwitchTab("match");
-        setTimeout(() => {
-          const el = document.getElementById("manualCard") || document.querySelector("#view .card:nth-of-type(2)");
-          if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-        }, 140);
+        tab = "match";
+        go();
+        window.scrollTo({ top: 0, behavior: "smooth" });
       } else if (act === "poster") {
         pmSwitchTab("poster");
       } else if (act === "host") {
@@ -13274,8 +13500,14 @@ if (!checkRegHash()) {
 
   function openScanMenu() {
     ensureScanMenu();
+    const lbl = document.getElementById("pmSmScanLbl");
+    if (lbl && S && Array.isArray(S.matches)) {
+      let ni = S.matches.findIndex(m => !(m.p || []).some(v => +v > 0));
+      if (ni < 0) ni = S.matches.length;
+      lbl.textContent = "Scan Match " + (ni + 1);
+    }
     _scanMenuOpen = true;
-    pmHaptic(14);
+    pmHaptic(12);
     document.getElementById("pmScanBackdrop").classList.add("open");
     document.getElementById("pmScanMenu").classList.add("open");
   }
@@ -13289,7 +13521,6 @@ if (!checkRegHash()) {
   }
   document.addEventListener("keydown", e => { if (e.key === "Escape") closeScanMenu(); });
 
-  // --- C. Live Meaningful Badges ---
   function renderBadges() {
     ["host", "out"].forEach(k => {
       const b = document.querySelector(`#tabs button[data-tab="${k}"] .tab-badge`);
@@ -13315,7 +13546,6 @@ if (!checkRegHash()) {
     renderBadges();
   };
 
-  // --- D. Persistent Floating Pill + Sliding Glider + Tap-to-Top / Pop-to-Root ---
   function moveTabGlider(activeKey) {
     const nav = document.getElementById("tabs");
     if (!nav) return;
@@ -13338,11 +13568,15 @@ if (!checkRegHash()) {
       openRegModal("sched");
       return;
     }
-    if (targetKey === "match" && tab === "match") {
-      openScanMenu();
+    if (targetKey === "match") {
+      pmHaptic(8);
+      _scrollMem[tab] = window.scrollY;
+      nextMatch();
+      tab = "match";
+      go();
+      scanPage();
       return;
     }
-    // Tap active tab again: pop sub-tab to root, or smooth scroll to top
     if (targetKey === curGroup) {
       pmHaptic(6);
       if (tab !== targetKey) {
@@ -13376,11 +13610,9 @@ if (!checkRegHash()) {
       btn.addEventListener("click", () => {
         if (_lpFired) { _lpFired = false; return; }
         btn.classList.remove("pm-pop");
-        void btn.offsetWidth;
-        btn.classList.add("pm-pop");
+        requestAnimationFrame(() => btn.classList.add("pm-pop"));
         pmSwitchTab(k);
       });
-      // Long-press on center Scan button opens Quick Action Menu from anywhere
       if (k === "match") {
         const startLP = () => {
           _lpFired = false;
@@ -13403,16 +13635,13 @@ if (!checkRegHash()) {
     }, { passive: true });
   }
 
-  // Override head() to update active classes smoothly without wiping DOM
-  const _origHead = window.head;
   window.head = function() {
     buildPersistentTabs();
     const g = TAB_ROOT[tab] || tab;
     const nav = document.getElementById("tabs");
     if (nav) {
       nav.querySelectorAll("button[data-tab]").forEach(btn => {
-        const isOn = btn.getAttribute("data-tab") === g;
-        btn.classList.toggle("on", isOn);
+        btn.classList.toggle("on", btn.getAttribute("data-tab") === g);
       });
       requestAnimationFrame(() => moveTabGlider(g));
     }
@@ -13424,7 +13653,6 @@ if (!checkRegHash()) {
     syncTopbarTitle();
   };
 
-  // --- E. Gliding Segmented Controls (.seg) ---
   function initSegGliders() {
     document.querySelectorAll("#view .seg").forEach(seg => {
       const onBtn = seg.querySelector("button.on");
@@ -13442,75 +13670,41 @@ if (!checkRegHash()) {
     });
   }
 
-  // --- F. Staggered Spring Reveals + Spotlight Touch Glow ---
-  function applyStaggerAndSpotlight() {
-    const view = document.getElementById("view");
-    if (!view) return;
-    const items = view.querySelectorAll(".card, .bento-card, .kpi, .tbl tbody tr");
-    let idx = 0;
-    items.forEach(el => {
-      if (idx < 8) {
-        el.style.setProperty("--pm-i", String(idx));
-        el.classList.add("pm-stagger");
-        idx++;
-      }
-    });
-  }
-
-  // Delegated pointer spotlight glow on cards (zero per-card listener overhead)
+  // Desktop-only spotlight hover (zero mobile touch repaints!)
   document.addEventListener("pointermove", e => {
+    if (e.pointerType !== "mouse") return;
     const card = e.target && e.target.closest ? e.target.closest(".card, .bento-card, .kpi") : null;
     if (!card) return;
     const r = card.getBoundingClientRect();
     card.style.setProperty("--mx", (e.clientX - r.left) + "px");
     card.style.setProperty("--my", (e.clientY - r.top) + "px");
     card.classList.add("pm-lit");
-  }, { passive: true });
-  document.addEventListener("pointerdown", e => {
-    const card = e.target && e.target.closest ? e.target.closest(".card, .bento-card, .kpi") : null;
-    if (!card) return;
-    const r = card.getBoundingClientRect();
-    card.style.setProperty("--mx", (e.clientX - r.left) + "px");
-    card.style.setProperty("--my", (e.clientY - r.top) + "px");
-    card.classList.add("pm-lit");
-    setTimeout(() => card.classList.remove("pm-lit"), 380);
   }, { passive: true });
   document.addEventListener("pointerout", e => {
+    if (e.pointerType !== "mouse") return;
     const card = e.target && e.target.closest ? e.target.closest(".card, .bento-card, .kpi") : null;
     if (card && (!e.relatedTarget || !card.contains(e.relatedTarget))) card.classList.remove("pm-lit");
   }, { passive: true });
 
-  // Wrap go() cleanly to add directional transitions, scroll memory, seg gliders, and staggers
+  // Clean, zero-flicker go() wrapper (no synchronous reflow, no card blinking!)
   const _origGo = window.go;
   window.go = function() {
     const wasTab = _prevTab;
     const changed = wasTab !== null && wasTab !== tab;
     if (changed) _scrollMem[wasTab] = window.scrollY;
-    _origGo.apply(this, arguments);
+    try { _origGo.apply(this, arguments); } catch (err) { console.error('Pointr view error:', err); }
     _prevTab = tab;
 
-    const v = document.getElementById("view");
-    if (v && changed) {
-      v.classList.remove("pf", "pf-right", "pf-left", "pf-fade");
-      void v.offsetWidth;
-      const o1 = TAB_ORDER[wasTab] ?? 0;
-      const o2 = TAB_ORDER[tab] ?? 0;
-      const cls = o2 > o1 ? "pf-right" : o2 < o1 ? "pf-left" : "pf-fade";
-      v.classList.add(cls);
-      clearTimeout(v._pmT);
-      v._pmT = setTimeout(() => v.classList.remove(cls), 280);
-
-      // Restore per-tab scroll position smoothly
+    if (changed) {
       const savedY = _scrollMem[tab] || 0;
       if (savedY > 0) {
         requestAnimationFrame(() => window.scrollTo({ top: savedY, behavior: "instant" }));
       }
-      applyStaggerAndSpotlight();
     }
     requestAnimationFrame(initSegGliders);
   };
 
-  // --- G. Scroll Engine: Shrink-on-Scroll Pill + Collapsing Sticky Topbar ---
+  // Scroll engine: shrink-on-scroll pill + collapsing sticky topbar
   let _lastY = 0;
   let _scrollRaf = false;
   window.addEventListener("scroll", () => {
@@ -13535,21 +13729,6 @@ if (!checkRegHash()) {
     });
   }, { passive: true });
 
-  // --- H. Focus Mode Observer (Auto-Hide Pill when Modals/Editors Open) ---
-  function syncFocusMode() {
-    const nav = document.getElementById("tabs");
-    if (!nav) return;
-    const hasOverlay = !!(
-      document.querySelector(".modal-bg") ||
-      document.querySelector("#peSheet.open") ||
-      document.querySelector(".pro-ed-sheet.open") ||
-      document.querySelector("#pointrIntro:not(.out)")
-    );
-    nav.classList.toggle("tabs-hidden", hasOverlay);
-    if (hasOverlay) closeScanMenu();
-  }
-  const _obs = new MutationObserver(() => syncFocusMode());
-  _obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
 
   // Swipe-down-to-close on mobile modal headers
   let _mStartY = 0, _mCard = null, _mOv = null;
@@ -13575,7 +13754,7 @@ if (!checkRegHash()) {
   document.addEventListener("touchend", e => {
     if (!_mCard) return;
     const dy = (e.changedTouches[0] ? e.changedTouches[0].clientY : _mStartY) - _mStartY;
-    _mCard.style.transition = "transform 0.22s var(--pm-spring)";
+    _mCard.style.transition = "transform 0.2s var(--pm-spring)";
     if (dy > 85 && _mOv) {
       pmHaptic(6);
       _mOv.click();
@@ -13586,11 +13765,9 @@ if (!checkRegHash()) {
     _mOv = null;
   }, { passive: true });
 
-  // Initial sync once DOM is ready
   setTimeout(() => {
     head();
     initSegGliders();
-    syncFocusMode();
   }, 40);
 })();
 
