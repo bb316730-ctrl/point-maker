@@ -3563,12 +3563,17 @@ const PALS = [
 ];
 function setPal(k) {
   const pal = PALS.find(p => p[0] === k) || PALS[0];
+  const wasLight = (document.documentElement.dataset.mode || "dark") === "light";
+  if (wasLight) {
+    document.documentElement.dataset.mode = "dark";
+    LSset("pm_mode", "dark");
+  }
   document.documentElement.dataset.pal = pal[0];
   LSset("pmpal_v4", pal[0]);
   const m = document.querySelector('meta[name="theme-color"]');
   if (m) m.content = pal[4];
   go();
-  uiToast("Theme switched to " + pal[1]);
+  uiToast(wasLight ? ("Switched to Dark Mode · " + pal[1]) : ("Theme switched to " + pal[1]));
 }
 (function initPalAndFx() {
   const saved = LS("pmpal_v4");
@@ -4663,6 +4668,7 @@ function lobbyBar() {
       return `<button type="button" class="lob-pill ${active ? "on" : ""}" onclick="S.view='lobby';lobSwitch(${i})">${esc(L.name)}<span class="lob-mode-tag">${modeLabel(L.mode || "squad")}${kTag}</span></button>`;
     }).join("")}
     ${curL ? `<button type="button" class="lob-pill" onclick="openEditLobbyModal(${S.li})" aria-label="Edit active lobby">${I.wrench} Edit</button>` : ""}
+    ${curL ? `<button type="button" class="lob-pill ${S.cr && S.cr.on ? "on" : ""}" onclick="openQuickRushModal()" aria-label="Champion Rush Mode">${I.trophy} ${S.cr && S.cr.on ? ("Rush " + (+S.cr.th || 70) + "+") : "Rush"}</button>` : ""}
     ${S.lobs.length > 1 ? `<button type="button" class="lob-pill ${S.view === "all" ? "on" : ""}" onclick="S.view=S.view==='all'?'lobby':'all';save();go()">All (${S.lobs.length})</button>` : ""}
   </div>`;
 }
@@ -4798,11 +4804,14 @@ function go() {
    ========================================================= */
 function themeCard() {
   const c = document.documentElement.dataset.pal || "earth";
+  const isLight = (document.documentElement.dataset.mode || "dark") === "light";
   const calm = document.documentElement.classList.contains("calm");
   return `<div class="card">
-    <div class="card-title"><span class="ct-l">${I.palette} Appearance &amp; Theme Studio</span><span class="hint" style="margin:0">8 Curated Palettes</span></div>
-    <div class="hint" style="margin-top:0">Earth &amp; Amber is your signature default. Tap any palette below to transform the entire interface live.</div>
-    <div class="pals">${PALS.map(p =>
+    <div class="card-title"><span class="ct-l">${I.palette} Appearance &amp; Theme Studio</span><span class="hint" style="margin:0">Dark Mode Palettes</span></div>
+    ${isLight
+      ? `<div class="status-bar" style="margin-top:0;margin-bottom:10px;font-size:12px">Curated palettes apply in <b>Dark Mode</b> only. Tapping any palette below will switch back to Dark Mode.</div>`
+      : `<div class="hint" style="margin-top:0">Earth &amp; Amber is your signature default. Curated palettes apply in Dark Mode only.</div>`}
+    <div class="pals" style="${isLight ? "opacity:0.78" : ""}">${PALS.map(p =>
       `<button type="button" class="pal ${p[0] === c ? "on" : ""}" onclick="setPal('${p[0]}')">
         <span class="sw">${p[3].map(x => `<i style="background:${x}"></i>`).join("")}</span>
         <b>${p[1]}</b><span>${p[2]}</span>
@@ -5711,27 +5720,70 @@ function pPre(k) {
 
 /* Champion Rush */
 function openQuickRushModal() {
-  const R = S.cr || (S.cr = { on: false, th: 70, carry: false, inc: false });
+  const R = S.cr || (S.cr = { on: false, th: 70, cu: false, carry: false, inc: false });
+  const winW = S.game === "bgmi" ? "WWCD" : "Booyah";
+  let modeVal = !R.on ? 0 : (R.cu || (R.th !== 70 && R.th !== 110)) ? -1 : R.th;
   const ov = document.createElement("div");
   ov.className = "modal-bg";
-  ov.innerHTML = `<div class="modal-card" onclick="event.stopPropagation()">
-    <div class="modal-head"><h3>Scoring Format</h3><button type="button" class="btn sm" id="qrClose" aria-label="Close">${I.x}</button></div>
-    <div class="hint" style="margin-top:0">Pick your lobby format in one tap:</div>
-    <div class="row wrap" style="gap:8px;margin-top:8px">
-      <button type="button" class="btn grow ${!R.on ? "p" : ""}" id="qrStd">Standard Points</button>
-      <button type="button" class="btn grow ${R.on && R.th === 70 ? "p" : ""}" id="qr70">🏆 Rush 70 pts</button>
-      <button type="button" class="btn grow ${R.on && R.th === 110 ? "p" : ""}" id="qr110">🏆 Rush 110 pts</button>
-    </div>
-    <button type="button" class="btn" style="width:100%;margin-top:10px" id="qrFull">${I.wrench} Custom Points &amp; Full Rules</button>
-  </div>`;
-  const close = () => ov.remove();
-  ov.onclick = close;
+  const render = () => {
+    const isRush = modeVal !== 0;
+    const isCust = modeVal === -1;
+    const targetDisp = isCust ? (+R.th || 80) : modeVal;
+    ov.innerHTML = `<div class="modal-card" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <div>
+          <h3 style="margin:0">${I.trophy} Champion Rush Mode</h3>
+          <div style="font-size:12px;color:${isRush ? "var(--ok)" : "var(--mu)"};font-weight:700;margin-top:2px">${isRush ? `Active · Target ${targetDisp}+ pts + ${winW}` : "Off · Standard Points"}</div>
+        </div>
+        <button type="button" class="btn sm" id="qrClose" aria-label="Close">${I.x}</button>
+      </div>
+      <div class="seg" style="margin-top:4px">
+        <button type="button" class="${modeVal === 0 ? "on" : ""}" id="qrStd">Standard</button>
+        <button type="button" class="${modeVal === 70 ? "on" : ""}" id="qr70">Rush 70</button>
+        <button type="button" class="${modeVal === 110 ? "on" : ""}" id="qr110">Rush 110</button>
+        <button type="button" class="${modeVal === -1 ? "on" : ""}" id="qrCust">Custom</button>
+      </div>
+      ${isRush ? `
+        <div class="status-bar ok" style="margin-top:10px;font-size:12px">First squad to reach <b>${targetDisp}+ pts</b> and then win a <b>${winW}</b> is crowned Champion.</div>
+        ${isCust ? `<label class="flab" style="margin-top:8px">Custom Rush Target (pts)</label>
+        <input id="qrCustInp" class="mono" type="number" inputmode="numeric" min="1" value="${esc(R.th || 80)}" placeholder="e.g. 80">` : ""}
+        <label class="chk" style="margin-top:10px"><input type="checkbox" id="qrCarry" ${R.carry ? "checked" : ""}> Carry points from other lobbies</label>
+        <label class="chk" style="margin-top:6px"><input type="checkbox" id="qrInc" ${R.inc ? "checked" : ""}> ${winW} that crosses target also wins</label>
+      ` : `<div class="hint" style="margin-top:10px">Standard ranking by total points. Tap <b>Rush 70</b>, <b>Rush 110</b>, or <b>Custom</b> above to enable Champion Rush.</div>`}
+      <div class="row" style="gap:8px;margin-top:14px">
+        <button type="button" class="btn grow" id="qrFull">${I.wrench} Full Rules</button>
+        <button type="button" class="btn p grow" id="qrSave">Apply Format</button>
+      </div>
+    </div>`;
+    ov.querySelector("#qrClose").onclick = () => ov.remove();
+    ov.querySelector("#qrStd").onclick = () => { modeVal = 0; render(); };
+    ov.querySelector("#qr70").onclick = () => { modeVal = 70; R.th = 70; render(); };
+    ov.querySelector("#qr110").onclick = () => { modeVal = 110; R.th = 110; render(); };
+    ov.querySelector("#qrCust").onclick = () => { modeVal = -1; if (!R.th || R.th === 70 || R.th === 110) R.th = 80; render(); };
+    ov.querySelector("#qrFull").onclick = () => { ov.remove(); tab = "pts"; go(); };
+    ov.querySelector("#qrSave").onclick = () => {
+      if (modeVal === 0) {
+        R.on = false; R.cu = false;
+      } else {
+        R.on = true;
+        R.cu = modeVal === -1;
+        if (modeVal === -1) {
+          const inp = ov.querySelector("#qrCustInp");
+          R.th = Math.max(1, +(inp && inp.value) || 80);
+        } else {
+          R.th = modeVal;
+        }
+        const cEl = ov.querySelector("#qrCarry"), iEl = ov.querySelector("#qrInc");
+        if (cEl) R.carry = !!cEl.checked;
+        if (iEl) R.inc = !!iEl.checked;
+      }
+      lobStore(); save(); ov.remove(); go();
+      uiToast(R.on ? `Champion Rush (${R.th}+ pts) active!` : "Standard Points active.");
+    };
+  };
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
   document.body.appendChild(ov);
-  ov.querySelector("#qrClose").onclick = close;
-  ov.querySelector("#qrStd").onclick = () => { R.on = false; lobStore(); save(); close(); go(); uiToast("Standard Points active."); };
-  ov.querySelector("#qr70").onclick = () => { R.on = true; R.th = 70; R.cu = false; lobStore(); save(); close(); go(); uiToast("Champion Rush (70 pts) active!"); };
-  ov.querySelector("#qr110").onclick = () => { R.on = true; R.th = 110; R.cu = false; lobStore(); save(); close(); go(); uiToast("Champion Rush (110 pts) active!"); };
-  ov.querySelector("#qrFull").onclick = () => { close(); tab = "pts"; go(); };
+  render();
 }
 function rushRun() {
   const R = S.cr, th = +R.th || 70, carry = {};
@@ -6131,7 +6183,7 @@ function openEditLobbyModal(idx) {
   if (!L) return;
   const ov = document.createElement("div");
   ov.className = "modal-bg";
-  ov.innerHTML = `<div class="modal-card" onclick="event.stopPropagation()">
+  ov.innerHTML = `<div class="modal-card" onclick="event.stopPropagation()" style="max-height:88vh;overflow-y:auto">
     <div class="modal-head"><h3>Edit Event / Lobby</h3><button type="button" class="btn sm" id="elClose" aria-label="Close">${I.x}</button></div>
     <label class="flab" style="margin-top:0">Name</label>
     <input id="elName" value="${esc(L.name || "")}" placeholder="e.g. Paid Scrim 8PM, Grand Finals">
@@ -6153,19 +6205,47 @@ function openEditLobbyModal(idx) {
       <button type="button" id="elG_ff" onclick="window._elG='ff';elSync()">Free Fire</button>
       <button type="button" id="elG_bgmi" onclick="window._elG='bgmi';elSync()">BGMI / PUBG</button>
     </div>
+    <label class="flab">${I.trophy} Champion Rush / Format</label>
+    <div class="seg" style="margin-top:4px">
+      <button type="button" id="elR_0" onclick="window._elR=0;elSync()">Standard</button>
+      <button type="button" id="elR_70" onclick="window._elR=70;elSync()">Rush 70</button>
+      <button type="button" id="elR_110" onclick="window._elR=110;elSync()">Rush 110</button>
+      <button type="button" id="elR_-1" onclick="window._elR=-1;elSync()">Custom</button>
+    </div>
+    <div id="elRushOpts" style="display:none;margin-top:8px">
+      <div id="elRushCustWrap" style="display:none;margin-bottom:6px">
+        <input id="elRushCust" class="mono" type="number" inputmode="numeric" min="1" value="${esc((L.cr && L.cr.th) || 80)}" placeholder="Custom Rush target (e.g. 80)">
+      </div>
+      <div class="hint" id="elRushHint" style="margin:0 0 6px">First squad to hit target pts + win a Booyah is Champion.</div>
+      <label class="chk" style="margin:4px 0"><input type="checkbox" id="elRushCarry" ${(L.cr && L.cr.carry) ? "checked" : ""}> Carry points from other lobbies</label>
+      <label class="chk" style="margin:4px 0"><input type="checkbox" id="elRushInc" ${(L.cr && L.cr.inc) ? "checked" : ""}> Booyah / WWCD that crosses target also wins</label>
+    </div>
     <div class="row" style="margin-top:14px;gap:8px">
       ${S.lobs.length > 1 ? `<button type="button" class="btn" id="elDel" style="color:#f87171;border-color:rgba(248,113,113,.35)">Delete</button>` : ""}
       <button type="button" class="btn grow" id="elCancel">Cancel</button>
       <button type="button" class="btn p grow" id="elSave">Save Changes</button>
     </div>
   </div>`;
+  const curCr = L.cr || (i === S.li ? S.cr : null) || { on: false, th: 70, cu: false, carry: false, inc: false };
   window._elK = L.kind || "Scrim";
   window._elM = L.mode || S.mode || "squad";
   window._elG = L.game || S.game || "ff";
+  window._elR = !curCr.on ? 0 : (curCr.cu || (curCr.th !== 70 && curCr.th !== 110)) ? -1 : curCr.th;
   window.elSync = () => {
     ["Scrim","Tournament","Finals","Custom"].forEach(k => { const b = document.getElementById("elK_" + k); if (b) b.className = window._elK === k ? "on" : ""; });
     ["solo","duo","squad"].forEach(m => { const b = document.getElementById("elM_" + m); if (b) b.className = window._elM === m ? "on" : ""; });
     ["ff","bgmi"].forEach(g => { const b = document.getElementById("elG_" + g); if (b) b.className = window._elG === g ? "on" : ""; });
+    [0,70,110,-1].forEach(r => { const b = document.getElementById("elR_" + r); if (b) b.className = window._elR === r ? "on" : ""; });
+    const opts = document.getElementById("elRushOpts");
+    const cw = document.getElementById("elRushCustWrap");
+    const hi = document.getElementById("elRushHint");
+    if (opts) opts.style.display = window._elR !== 0 ? "block" : "none";
+    if (cw) cw.style.display = window._elR === -1 ? "block" : "none";
+    if (hi) {
+      const winW = window._elG === "bgmi" ? "WWCD" : "Booyah";
+      const tgt = window._elR === -1 ? (+(document.getElementById("elRushCust")?.value) || 80) : window._elR;
+      hi.textContent = `First squad to reach ${tgt}+ pts and win a ${winW} is crowned Champion.`;
+    }
   };
   const close = () => ov.remove();
   ov.onclick = close;
@@ -6191,15 +6271,26 @@ function openEditLobbyModal(idx) {
     const newMode = window._elM || "squad";
     const modeChanged = (L.mode || "squad") !== newMode;
     L.mode = newMode;
+    const elR = window._elR || 0;
+    const rushTh = elR === -1 ? Math.max(1, +(document.getElementById("elRushCust")?.value) || 80) : (elR > 0 ? elR : 70);
+    const nextCr = {
+      on: elR !== 0,
+      th: rushTh,
+      cu: elR === -1,
+      carry: !!document.getElementById("elRushCarry")?.checked,
+      inc: !!document.getElementById("elRushInc")?.checked
+    };
+    L.cr = nextCr;
     if (i === S.li) {
       S.game = L.game;
+      S.cr = JSON.parse(JSON.stringify(nextCr));
       if (modeChanged) setLobbyMode(newMode);
       else S.mode = newMode;
       const list = gameTpls();
       if (list.length && !list.some(x => x.i === S.tpl)) S.tpl = list[0].i;
     }
     save(); close(); go();
-    uiToast(`Updated "${nm}"`);
+    uiToast(`Updated "${nm}"${nextCr.on ? ` · Rush ${nextCr.th}+` : ""}`);
   };
 }
 function lobAdd(copy) {
