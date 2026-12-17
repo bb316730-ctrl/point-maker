@@ -3363,6 +3363,377 @@ button, input, select, textarea {
 }
 .sw-pill.on i { transform: translateX(20px); background: #140F06; }
 
+
+/* =========================================================
+   POINTR PRO MOTION & NAVIGATION ENGINE (v2.6)
+   ========================================================= */
+:root {
+  --pm-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --pm-snap: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* 1. Sticky Collapsing Topbar */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 52;
+  padding: 10px 4px;
+  margin: -10px -4px 14px;
+  border-radius: 0 0 18px 18px;
+  border-bottom: 1px solid transparent;
+  transition: background-color 0.24s var(--pm-spring),
+              border-color 0.24s var(--pm-spring),
+              padding 0.24s var(--pm-spring),
+              box-shadow 0.24s var(--pm-spring),
+              backdrop-filter 0.24s var(--pm-spring);
+}
+.topbar.topbar-stuck {
+  padding: 8px 12px;
+  margin-left: -12px;
+  margin-right: -12px;
+  background: color-mix(in srgb, var(--bg, #0d0c0a) 80%, transparent);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border-bottom-color: var(--bd);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.26);
+}
+.topbar .brand-text .bs {
+  transition: opacity 0.2s var(--pm-spring), max-height 0.2s var(--pm-spring);
+  max-height: 20px;
+  overflow: hidden;
+}
+.topbar.topbar-stuck .brand-text .bs {
+  opacity: 0;
+  max-height: 0;
+}
+.pm-col-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--p-hi);
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: opacity 0.22s var(--pm-spring), transform 0.22s var(--pm-spring), max-width 0.24s var(--pm-spring);
+}
+.topbar.topbar-stuck.has-col-title .pm-col-title {
+  opacity: 1;
+  transform: translateY(0);
+  max-width: 180px;
+}
+.pm-col-title::before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--p-hi);
+  opacity: 0.65;
+  flex: none;
+}
+
+/* 2. Frosted Floating Bottom Pill + Gliding Indicator + Shrink on Scroll + Focus Mode */
+.tabs {
+  transition: transform 0.28s var(--pm-spring),
+              padding 0.24s var(--pm-spring),
+              opacity 0.22s var(--pm-spring),
+              box-shadow 0.24s var(--pm-spring),
+              max-width 0.26s var(--pm-spring);
+  will-change: transform, opacity;
+}
+.tabs .tab-glider {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  border-radius: 16px;
+  background: rgba(var(--pg), 0.19);
+  box-shadow: inset 0 0 0 1px rgba(var(--pg), 0.44), 0 4px 16px rgba(var(--pg), 0.16);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: transform 0.28s var(--pm-spring),
+              width 0.28s var(--pm-spring),
+              opacity 0.2s ease;
+  will-change: transform, width;
+}
+.tabs.has-glider .tab-glider { opacity: 1; }
+.tabs button {
+  position: relative;
+  z-index: 1;
+  overflow: visible;
+  -webkit-tap-highlight-color: transparent;
+}
+.tabs button.on:not(.cta-tab) {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.tabs button svg {
+  transition: transform 0.24s var(--pm-snap), filter 0.2s ease;
+}
+.tabs button.pm-pop svg {
+  animation: pmIconPop 0.32s var(--pm-snap);
+}
+@keyframes pmIconPop {
+  0%   { transform: scale(1) translateY(0); }
+  38%  { transform: scale(1.24) translateY(-3px); }
+  72%  { transform: scale(0.94) translateY(0.5px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+/* Shrink-on-scroll compact mode */
+.tabs.tabs-compact {
+  padding: 5px 6px;
+  transform: translateX(-50%) translateY(6px) scale(0.95);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42), inset 0 1px 0 var(--spec);
+}
+.tabs.tabs-compact button {
+  padding: 7px 2px;
+  gap: 0;
+}
+.tabs.tabs-compact button span:not(.tab-badge) {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transform: translateY(4px);
+  transition: max-height 0.2s var(--pm-spring), opacity 0.16s ease, transform 0.2s var(--pm-spring);
+}
+.tabs button span:not(.tab-badge) {
+  max-height: 16px;
+  opacity: 1;
+  transition: max-height 0.22s var(--pm-spring), opacity 0.2s ease, transform 0.22s var(--pm-spring);
+}
+.tabs.tabs-compact button.cta-tab {
+  padding: 8px 4px;
+  transform: translateY(-2px);
+}
+
+/* Focus mode (auto-hide when modals/editors open) */
+.tabs.tabs-hidden {
+  transform: translateX(-50%) translateY(130%) scale(0.92) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* Live Meaningful Tab Badges */
+.tab-badge {
+  position: absolute;
+  top: 4px;
+  right: calc(50% - 18px);
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ffb800, #ff5e00);
+  color: #140e06;
+  font-size: 9.5px;
+  font-weight: 900;
+  line-height: 16px;
+  text-align: center;
+  box-shadow: 0 2px 10px rgba(255, 118, 0, 0.55), 0 0 0 2px var(--surface);
+  transform: scale(0);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.26s var(--pm-snap), opacity 0.18s ease;
+}
+.tab-badge.show {
+  transform: scale(1);
+  opacity: 1;
+}
+
+/* 3. Center Scan Morph Quick-Action Menu */
+#pmScanBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 64;
+  background: rgba(8, 7, 6, 0.42);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+#pmScanBackdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+#pmScanMenu {
+  position: fixed;
+  left: 50%;
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%) translateY(18px) scale(0.88);
+  z-index: 66;
+  width: min(356px, calc(100vw - 28px));
+  padding: 10px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--surface, #161411) 92%, transparent);
+  border: 1px solid rgba(var(--pg), 0.36);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: bottom center;
+  transition: transform 0.24s var(--pm-spring), opacity 0.18s ease;
+}
+#pmScanMenu.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+.pm-sm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 6px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--p-hi);
+}
+.pm-sm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.pm-sm-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 12px;
+  border-radius: 15px;
+  border: 1px solid var(--bd);
+  background: rgba(var(--pg), 0.08);
+  color: var(--tx);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.16s var(--pm-spring), background-color 0.18s ease, border-color 0.18s ease;
+}
+.pm-sm-btn:active {
+  transform: scale(0.95);
+  background: rgba(var(--pg), 0.20);
+  border-color: rgba(var(--pg), 0.52);
+}
+.pm-sm-ic {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(var(--pg), 0.18);
+  color: var(--p-hi);
+  flex: none;
+  font-size: 15px;
+}
+
+/* 4. Gliding Segmented Controls (.seg) */
+.seg {
+  position: relative;
+  isolation: isolate;
+}
+.seg .seg-glider {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  border-radius: 14px;
+  background: rgba(var(--pg), 0.22);
+  box-shadow: inset 0 0 0 1px rgba(var(--pg), 0.46), 0 4px 12px rgba(var(--pg), 0.14);
+  z-index: 0;
+  pointer-events: none;
+  transition: transform 0.26s var(--pm-spring), width 0.26s var(--pm-spring);
+  will-change: transform, width;
+}
+.seg.has-glider button {
+  position: relative;
+  z-index: 1;
+}
+.seg.has-glider button.on {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* 5. Directional Page Transitions + Staggered Spring Reveals */
+#view.pf-right { animation: pmSlideRight 0.25s var(--pm-spring) both; }
+#view.pf-left  { animation: pmSlideLeft  0.25s var(--pm-spring) both; }
+#view.pf-fade  { animation: pmFadeRise   0.24s var(--pm-spring) both; }
+
+@keyframes pmSlideRight {
+  from { opacity: 0; transform: translate3d(14px, 0, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes pmSlideLeft {
+  from { opacity: 0; transform: translate3d(-14px, 0, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes pmFadeRise {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.pm-stagger {
+  animation: pmStaggerIn 0.30s var(--pm-spring) both;
+  animation-delay: calc(var(--pm-i, 0) * 30ms);
+}
+@keyframes pmStaggerIn {
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.99); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+/* 6. Tactile Molten-Amber Spotlight Glow (React Bits inspired, 0 deps) */
+.card, .bento-card, .kpi {
+  position: relative;
+  overflow: hidden;
+}
+.card::after, .bento-card::after, .kpi::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(var(--pg), 0.14), transparent 72%);
+  transition: opacity 0.26s ease;
+}
+.card.pm-lit::after, .bento-card.pm-lit::after, .kpi.pm-lit::after {
+  opacity: 1;
+}
+
+/* 7. Elastic Spring Modals & Backdrop Blur */
+.modal-bg {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: pmFadeIn 0.20s var(--pm-spring);
+}
+.modal-card {
+  animation: pmSheetRise 0.28s var(--pm-spring);
+}
+@keyframes pmSheetRise {
+  from { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.97); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+/* 8. Full Accessibility: Respect System Reduce Motion */
+@media (prefers-reduced-motion: reduce) {
+  .tabs, .tabs .tab-glider, .tabs button svg, .tab-badge,
+  .seg .seg-glider, .topbar, .pm-col-title, #pmScanMenu, #pmScanBackdrop,
+  #view.pf-right, #view.pf-left, #view.pf-fade, .pm-stagger, .modal-bg, .modal-card {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 </style>
 </head>
 <body>
@@ -3915,7 +4286,7 @@ function fbListenLiveEvents() {
             }
             if (prevLi !== S.li) lobSwitch(prevLi);
           });
-          if (added > 0) { go(); fbSchedulePush(); }
+          if (added > 0) { if (window.pmBumpBadge) pmBumpBadge("host", added); go(); fbSchedulePush(); }
         }, () => {});
       _fbLiveUnsubs.push(unsubReg);
     } catch (e) {}
@@ -3946,7 +4317,7 @@ function fbListenLiveEvents() {
             imported++;
             uiToast(`Live score received: ${targetL.name || "Lobby"} Match ${mi + 1}${d.scorerName ? " (by " + d.scorerName + ")" : ""}!`);
           });
-          if (imported > 0) { go(); fbSchedulePush(); }
+          if (imported > 0) { if (window.pmBumpBadge) pmBumpBadge("out", imported); go(); fbSchedulePush(); }
         }, () => {});
       _fbLiveUnsubs.push(unsubScore);
     } catch (e) {}
@@ -11562,6 +11933,7 @@ function renderPassPreviewHtml(L, R, g) {
 }
 
 function openRegModal(tabName) {
+  if (window.pmClearBadge) pmClearBadge("host");
   const { L, R } = ensureRegCfg();
   window._regTab = tabName || "sched";
   let lastRenderedTab = window._regTab;
@@ -12781,6 +13153,443 @@ if (!checkRegHash()) {
   const el = document.getElementById("pointrIntro");
   if (el) el.remove();
 }
+
+/* =========================================================
+   POINTR PRO MOTION & NAVIGATION ENGINE (PMNav v2.6)
+   ========================================================= */
+(function initPointrMotionEngine() {
+  const TAB_ORDER = { home: 0, teams: 0, pts: 0, logos: 0, out: 1, pl: 1, slots: 1, match: 2, poster: 3, host: 4, settings: 5 };
+  const TAB_ROOT  = { pts: "home", teams: "home", logos: "home", pl: "out", slots: "out" };
+  const TAB_TITLES = {
+    home: "Home", out: "Standings", pl: "Players & MVP", slots: "Slots & Drops",
+    match: "Match Scanner", poster: "Poster Studio", settings: "Settings",
+    teams: "Teams & Slots", pts: "Scoring Rules", logos: "Logos & Reg"
+  };
+
+  const _scrollMem = Object.create(null);
+  const _badges = { host: 0, out: 0 };
+  let _tabsBuilt = false;
+  let _lpTimer = null;
+  let _lpFired = false;
+  let _scanMenuOpen = false;
+  let _prevTab = null;
+
+  function pmHaptic(ms) {
+    try { if (navigator.vibrate) navigator.vibrate(ms || 8); } catch (e) {}
+  }
+  window.pmHaptic = pmHaptic;
+
+  // --- A. Collapsing Topbar Title Element ---
+  function ensureTopbarTitle() {
+    const bt = document.querySelector(".topbar .brand-text");
+    if (!bt || document.getElementById("pmColTitle")) return;
+    const bn = bt.querySelector(".bn");
+    if (bn) {
+      const span = document.createElement("span");
+      span.id = "pmColTitle";
+      span.className = "pm-col-title";
+      bn.style.display = "flex";
+      bn.style.alignItems = "center";
+      bn.style.gap = "8px";
+      bn.appendChild(span);
+    }
+  }
+
+  function syncTopbarTitle() {
+    ensureTopbarTitle();
+    const el = document.getElementById("pmColTitle");
+    const tb = document.querySelector(".topbar");
+    if (!el || !tb) return;
+    const title = TAB_TITLES[tab] || "";
+    if (tab === "home" || !title) {
+      el.textContent = "";
+      tb.classList.remove("has-col-title");
+    } else {
+      el.textContent = title;
+      tb.classList.add("has-col-title");
+    }
+  }
+
+  // --- B. Center Scan Morph Quick-Action Menu ---
+  function ensureScanMenu() {
+    if (document.getElementById("pmScanMenu")) return;
+    const bd = document.createElement("div");
+    bd.id = "pmScanBackdrop";
+    bd.onclick = () => closeScanMenu();
+
+    const menu = document.createElement("div");
+    menu.id = "pmScanMenu";
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", "Quick Actions");
+    menu.innerHTML = `
+      <div class="pm-sm-head">
+        <span>Quick Actions</span>
+        <span style="opacity:.65;font-size:10px;letter-spacing:.04em">HOLD SCAN ANYTIME</span>
+      </div>
+      <div class="pm-sm-grid">
+        <button type="button" class="pm-sm-btn" data-act="scan">
+          <span class="pm-sm-ic">📷</span><span>Scan Match</span>
+        </button>
+        <button type="button" class="pm-sm-btn" data-act="manual">
+          <span class="pm-sm-ic">✍️</span><span>Manual Entry</span>
+        </button>
+        <button type="button" class="pm-sm-btn" data-act="poster">
+          <span class="pm-sm-ic">🎨</span><span>Poster Studio</span>
+        </button>
+        <button type="button" class="pm-sm-btn" data-act="host">
+          <span class="pm-sm-ic">👑</span><span>Host &amp; Reg</span>
+        </button>
+      </div>`;
+    menu.addEventListener("click", e => {
+      const btn = e.target.closest("[data-act]");
+      if (!btn) return;
+      const act = btn.getAttribute("data-act");
+      pmHaptic(10);
+      closeScanMenu();
+      if (act === "scan") {
+        pmSwitchTab("match");
+        setTimeout(() => {
+          const inp = document.querySelector('#view input[type="file"]');
+          if (inp) inp.click();
+        }, 120);
+      } else if (act === "manual") {
+        pmSwitchTab("match");
+        setTimeout(() => {
+          const el = document.getElementById("manualCard") || document.querySelector("#view .card:nth-of-type(2)");
+          if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 140);
+      } else if (act === "poster") {
+        pmSwitchTab("poster");
+      } else if (act === "host") {
+        openRegModal("sched");
+      }
+    });
+    document.body.appendChild(bd);
+    document.body.appendChild(menu);
+  }
+
+  function openScanMenu() {
+    ensureScanMenu();
+    _scanMenuOpen = true;
+    pmHaptic(14);
+    document.getElementById("pmScanBackdrop").classList.add("open");
+    document.getElementById("pmScanMenu").classList.add("open");
+  }
+  function closeScanMenu() {
+    if (!_scanMenuOpen) return;
+    _scanMenuOpen = false;
+    const bd = document.getElementById("pmScanBackdrop");
+    const m = document.getElementById("pmScanMenu");
+    if (bd) bd.classList.remove("open");
+    if (m) m.classList.remove("open");
+  }
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closeScanMenu(); });
+
+  // --- C. Live Meaningful Badges ---
+  function renderBadges() {
+    ["host", "out"].forEach(k => {
+      const b = document.querySelector(`#tabs button[data-tab="${k}"] .tab-badge`);
+      if (!b) return;
+      const n = _badges[k] || 0;
+      if (n > 0) {
+        b.textContent = n > 9 ? "9+" : String(n);
+        b.classList.add("show");
+      } else {
+        b.textContent = "";
+        b.classList.remove("show");
+      }
+    });
+  }
+  window.pmBumpBadge = function(k, delta) {
+    if (k === "out" && (tab === "out" || tab === "pl" || tab === "slots")) return;
+    _badges[k] = (_badges[k] || 0) + (delta || 1);
+    renderBadges();
+  };
+  window.pmClearBadge = function(k) {
+    if (!_badges[k]) return;
+    _badges[k] = 0;
+    renderBadges();
+  };
+
+  // --- D. Persistent Floating Pill + Sliding Glider + Tap-to-Top / Pop-to-Root ---
+  function moveTabGlider(activeKey) {
+    const nav = document.getElementById("tabs");
+    if (!nav) return;
+    const glider = nav.querySelector(".tab-glider");
+    const btn = nav.querySelector(`button[data-tab="${activeKey}"]`);
+    if (!glider || !btn || btn.classList.contains("cta-tab")) {
+      nav.classList.remove("has-glider");
+      return;
+    }
+    glider.style.width = btn.offsetWidth + "px";
+    glider.style.transform = `translate3d(${btn.offsetLeft}px, 0, 0)`;
+    nav.classList.add("has-glider");
+  }
+
+  function pmSwitchTab(targetKey) {
+    closeScanMenu();
+    const curGroup = TAB_ROOT[tab] || tab;
+    if (targetKey === "host") {
+      pmHaptic(8);
+      openRegModal("sched");
+      return;
+    }
+    if (targetKey === "match" && tab === "match") {
+      openScanMenu();
+      return;
+    }
+    // Tap active tab again: pop sub-tab to root, or smooth scroll to top
+    if (targetKey === curGroup) {
+      pmHaptic(6);
+      if (tab !== targetKey) {
+        tab = targetKey;
+        go();
+      } else if (window.scrollY > 36) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      return;
+    }
+    pmHaptic(8);
+    if (targetKey === "out") pmClearBadge("out");
+    _scrollMem[tab] = window.scrollY;
+    tab = targetKey;
+    go();
+  }
+  window.pmSwitchTab = pmSwitchTab;
+
+  function buildPersistentTabs() {
+    const nav = document.getElementById("tabs");
+    if (!nav || _tabsBuilt) return;
+    _tabsBuilt = true;
+    nav.innerHTML = `<span class="tab-glider" aria-hidden="true"></span>` +
+      TABS.map(([k, label, ic, isCta]) => {
+        const badge = (k === "host" || k === "out") ? `<span class="tab-badge" aria-hidden="true"></span>` : "";
+        return `<button type="button" data-tab="${k}" class="${isCta ? "cta-tab" : ""}">${ic}<span>${label}</span>${badge}</button>`;
+      }).join("");
+
+    nav.querySelectorAll("button[data-tab]").forEach(btn => {
+      const k = btn.getAttribute("data-tab");
+      btn.addEventListener("click", () => {
+        if (_lpFired) { _lpFired = false; return; }
+        btn.classList.remove("pm-pop");
+        void btn.offsetWidth;
+        btn.classList.add("pm-pop");
+        pmSwitchTab(k);
+      });
+      // Long-press on center Scan button opens Quick Action Menu from anywhere
+      if (k === "match") {
+        const startLP = () => {
+          _lpFired = false;
+          clearTimeout(_lpTimer);
+          _lpTimer = setTimeout(() => { _lpFired = true; openScanMenu(); }, 380);
+        };
+        const cancelLP = () => clearTimeout(_lpTimer);
+        btn.addEventListener("pointerdown", startLP, { passive: true });
+        btn.addEventListener("pointerup", cancelLP, { passive: true });
+        btn.addEventListener("pointerleave", cancelLP, { passive: true });
+        btn.addEventListener("pointercancel", cancelLP, { passive: true });
+        btn.addEventListener("contextmenu", e => { e.preventDefault(); openScanMenu(); });
+      }
+    });
+    renderBadges();
+    window.addEventListener("resize", () => {
+      const g = TAB_ROOT[tab] || tab;
+      moveTabGlider(g);
+      initSegGliders();
+    }, { passive: true });
+  }
+
+  // Override head() to update active classes smoothly without wiping DOM
+  const _origHead = window.head;
+  window.head = function() {
+    buildPersistentTabs();
+    const g = TAB_ROOT[tab] || tab;
+    const nav = document.getElementById("tabs");
+    if (nav) {
+      nav.querySelectorAll("button[data-tab]").forEach(btn => {
+        const isOn = btn.getAttribute("data-tab") === g;
+        btn.classList.toggle("on", isOn);
+      });
+      requestAnimationFrame(() => moveTabGlider(g));
+    }
+    const sb = document.getElementById("settingsTopBtn");
+    if (sb) {
+      sb.style.borderColor = tab === "settings" ? "var(--p-hi)" : "";
+      sb.style.color = tab === "settings" ? "var(--p-hi)" : "";
+    }
+    syncTopbarTitle();
+  };
+
+  // --- E. Gliding Segmented Controls (.seg) ---
+  function initSegGliders() {
+    document.querySelectorAll("#view .seg").forEach(seg => {
+      const onBtn = seg.querySelector("button.on");
+      if (!onBtn) return;
+      let g = seg.querySelector(".seg-glider");
+      if (!g) {
+        g = document.createElement("span");
+        g.className = "seg-glider";
+        g.setAttribute("aria-hidden", "true");
+        seg.insertBefore(g, seg.firstChild);
+        seg.classList.add("has-glider");
+      }
+      g.style.width = onBtn.offsetWidth + "px";
+      g.style.transform = `translate3d(${onBtn.offsetLeft}px, 0, 0)`;
+    });
+  }
+
+  // --- F. Staggered Spring Reveals + Spotlight Touch Glow ---
+  function applyStaggerAndSpotlight() {
+    const view = document.getElementById("view");
+    if (!view) return;
+    const items = view.querySelectorAll(".card, .bento-card, .kpi, .tbl tbody tr");
+    let idx = 0;
+    items.forEach(el => {
+      if (idx < 8) {
+        el.style.setProperty("--pm-i", String(idx));
+        el.classList.add("pm-stagger");
+        idx++;
+      }
+    });
+  }
+
+  // Delegated pointer spotlight glow on cards (zero per-card listener overhead)
+  document.addEventListener("pointermove", e => {
+    const card = e.target && e.target.closest ? e.target.closest(".card, .bento-card, .kpi") : null;
+    if (!card) return;
+    const r = card.getBoundingClientRect();
+    card.style.setProperty("--mx", (e.clientX - r.left) + "px");
+    card.style.setProperty("--my", (e.clientY - r.top) + "px");
+    card.classList.add("pm-lit");
+  }, { passive: true });
+  document.addEventListener("pointerdown", e => {
+    const card = e.target && e.target.closest ? e.target.closest(".card, .bento-card, .kpi") : null;
+    if (!card) return;
+    const r = card.getBoundingClientRect();
+    card.style.setProperty("--mx", (e.clientX - r.left) + "px");
+    card.style.setProperty("--my", (e.clientY - r.top) + "px");
+    card.classList.add("pm-lit");
+    setTimeout(() => card.classList.remove("pm-lit"), 380);
+  }, { passive: true });
+  document.addEventListener("pointerout", e => {
+    const card = e.target && e.target.closest ? e.target.closest(".card, .bento-card, .kpi") : null;
+    if (card && (!e.relatedTarget || !card.contains(e.relatedTarget))) card.classList.remove("pm-lit");
+  }, { passive: true });
+
+  // Wrap go() cleanly to add directional transitions, scroll memory, seg gliders, and staggers
+  const _origGo = window.go;
+  window.go = function() {
+    const wasTab = _prevTab;
+    const changed = wasTab !== null && wasTab !== tab;
+    if (changed) _scrollMem[wasTab] = window.scrollY;
+    _origGo.apply(this, arguments);
+    _prevTab = tab;
+
+    const v = document.getElementById("view");
+    if (v && changed) {
+      v.classList.remove("pf", "pf-right", "pf-left", "pf-fade");
+      void v.offsetWidth;
+      const o1 = TAB_ORDER[wasTab] ?? 0;
+      const o2 = TAB_ORDER[tab] ?? 0;
+      const cls = o2 > o1 ? "pf-right" : o2 < o1 ? "pf-left" : "pf-fade";
+      v.classList.add(cls);
+      clearTimeout(v._pmT);
+      v._pmT = setTimeout(() => v.classList.remove(cls), 280);
+
+      // Restore per-tab scroll position smoothly
+      const savedY = _scrollMem[tab] || 0;
+      if (savedY > 0) {
+        requestAnimationFrame(() => window.scrollTo({ top: savedY, behavior: "instant" }));
+      }
+      applyStaggerAndSpotlight();
+    }
+    requestAnimationFrame(initSegGliders);
+  };
+
+  // --- G. Scroll Engine: Shrink-on-Scroll Pill + Collapsing Sticky Topbar ---
+  let _lastY = 0;
+  let _scrollRaf = false;
+  window.addEventListener("scroll", () => {
+    if (_scrollRaf) return;
+    _scrollRaf = true;
+    requestAnimationFrame(() => {
+      _scrollRaf = false;
+      const y = window.scrollY || 0;
+      const tb = document.querySelector(".topbar");
+      const nav = document.getElementById("tabs");
+      if (tb) tb.classList.toggle("topbar-stuck", y > 28);
+      if (nav && !nav.classList.contains("tabs-hidden")) {
+        const dy = y - _lastY;
+        const nearBottom = (window.innerHeight + y) >= (document.documentElement.scrollHeight - 40);
+        if (y > 64 && dy > 10 && !nearBottom) {
+          nav.classList.add("tabs-compact");
+        } else if (dy < -10 || y < 32 || nearBottom) {
+          nav.classList.remove("tabs-compact");
+        }
+      }
+      _lastY = y;
+    });
+  }, { passive: true });
+
+  // --- H. Focus Mode Observer (Auto-Hide Pill when Modals/Editors Open) ---
+  function syncFocusMode() {
+    const nav = document.getElementById("tabs");
+    if (!nav) return;
+    const hasOverlay = !!(
+      document.querySelector(".modal-bg") ||
+      document.querySelector("#peSheet.open") ||
+      document.querySelector(".pro-ed-sheet.open") ||
+      document.querySelector("#pointrIntro:not(.out)")
+    );
+    nav.classList.toggle("tabs-hidden", hasOverlay);
+    if (hasOverlay) closeScanMenu();
+  }
+  const _obs = new MutationObserver(() => syncFocusMode());
+  _obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
+
+  // Swipe-down-to-close on mobile modal headers
+  let _mStartY = 0, _mCard = null, _mOv = null;
+  document.addEventListener("touchstart", e => {
+    const hd = e.target && e.target.closest ? e.target.closest(".modal-head") : null;
+    if (!hd) return;
+    const card = hd.closest(".modal-card");
+    const ov = hd.closest(".modal-bg");
+    if (card && ov && card.scrollTop <= 2) {
+      _mStartY = e.touches[0].clientY;
+      _mCard = card;
+      _mOv = ov;
+    }
+  }, { passive: true });
+  document.addEventListener("touchmove", e => {
+    if (!_mCard) return;
+    const dy = e.touches[0].clientY - _mStartY;
+    if (dy > 0) {
+      _mCard.style.transition = "none";
+      _mCard.style.transform = `translate3d(0, ${Math.min(dy, 180)}px, 0)`;
+    }
+  }, { passive: true });
+  document.addEventListener("touchend", e => {
+    if (!_mCard) return;
+    const dy = (e.changedTouches[0] ? e.changedTouches[0].clientY : _mStartY) - _mStartY;
+    _mCard.style.transition = "transform 0.22s var(--pm-spring)";
+    if (dy > 85 && _mOv) {
+      pmHaptic(6);
+      _mOv.click();
+    } else {
+      _mCard.style.transform = "";
+    }
+    _mCard = null;
+    _mOv = null;
+  }, { passive: true });
+
+  // Initial sync once DOM is ready
+  setTimeout(() => {
+    head();
+    initSegGliders();
+    syncFocusMode();
+  }, 40);
+})();
+
 </script>
 <script>
 /* Free Fire on-phone reader: no AI, no server */
