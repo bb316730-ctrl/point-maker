@@ -1569,8 +1569,8 @@ html[data-pal="obsidian"] .chn { font-weight: 700; }
 }
 .um-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
   padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--bd);
   background: var(--surface-solid);
@@ -9451,9 +9451,9 @@ function buildColsFromMeta(meta) {
 }
 function defaultPodiumCards() {
   return [
-    { ncx: 73.2, ny: 20.8, nw: 24.5, sy: 27.0, sxs: [63.1, 69.5, 75.8, 82.1], sw: 4.1, nSize: 90, sSize: 88, ink: "white" },
-    { ncx: 35.1, ny: 34.6, nw: 19.5, sy: 40.5, sxs: [27.5, 32.9, 38.1, 43.5], sw: 3.6, nSize: 74, sSize: 74, ink: "white" },
-    { ncx: 77.4, ny: 34.6, nw: 19.5, sy: 40.5, sxs: [70.3, 75.6, 81.0, 86.4], sw: 3.2, nSize: 74, sSize: 74, ink: "white" }
+    { ncx: 73.2, ny: 19.0, nw: 24.5, sy: 25.4, sxs: [63.1, 69.5, 75.8, 82.1], sw: 4.1, nSize: 88, sSize: 86, ink: "white" },
+    { ncx: 35.1, ny: 32.0, nw: 19.5, sy: 38.3, sxs: [27.5, 32.9, 38.1, 43.5], sw: 3.6, nSize: 74, sSize: 74, ink: "white" },
+    { ncx: 77.4, ny: 32.0, nw: 19.5, sy: 38.3, sxs: [70.3, 75.6, 81.0, 86.4], sw: 3.2, nSize: 74, sSize: 74, ink: "white" }
   ];
 }
 function ensurePodiumArr(cal) {
@@ -9466,8 +9466,8 @@ function buildPodium6Cols() {
     align: align || "center", numFmt: kind === "rank" ? "01" : "1", zeroEmpty: false, nx: 0, ny: 0, hide: !!hide
   });
   return [
-    mk(10.5, 17.5, "rank", "center", true),
-    mk(17.5, 58.5, "team", "left", false),
+    mk(10.5, 22.8, "rank", "center", true),
+    mk(22.8, 58.5, "team", "left", false),
     mk(58.5, 65.5, "win", "center", false),
     mk(65.5, 73.5, "place", "center", false),
     mk(73.5, 81.5, "kills", "center", false),
@@ -9476,17 +9476,17 @@ function buildPodium6Cols() {
 }
 function ensureUploadCols() {
   if (!S.cal || typeof S.cal !== "object") S.cal = Object.assign({}, CAL0);
-  if (UT && (!S.cal.v || S.cal.v < 7)) {
+  if (UT && (!S.cal.v || S.cal.v < 8)) {
     const meta = analyzeUploadedPoster(UT);
     window._utMeta = meta;
     const isPod = meta.layout === "podium";
     S.cal = Object.assign({}, CAL0, {
-      v: 7,
+      v: 8,
       rows: isPod ? 9 : (meta.rows || S.cal.rows || 12),
-      top: isPod ? 45.5 : meta.top,
-      bot: isPod ? 91.2 : meta.bot,
+      top: isPod ? 44.4 : meta.top,
+      bot: isPod ? 90.2 : meta.bot,
       fs: meta.fs || 2.7,
-      box: isPod ? { t: 45.5, b: 91.2, l: 10.5, r: 89.5 } : Object.assign({}, meta.box),
+      box: isPod ? { t: 44.4, b: 90.2, l: 10.5, r: 89.5 } : Object.assign({}, meta.box),
       cols: isPod ? buildPodium6Cols() : buildColsFromMeta(meta),
       layout: isPod ? "podium" : (meta.layout || "flat"),
       startRank: isPod ? 4 : (meta.startRank || 1),
@@ -9846,15 +9846,15 @@ function closeUploadMapper(saveChanges) {
 function umSetFormat(fmt) {
   const cal = ensureUploadCols();
   umPushHist();
-  cal.v = 7;
+  cal.v = 8;
   cal.layout = fmt;
   if (fmt === "podium") {
-    cal.v = 7;
+    cal.v = 8;
     cal.startRank = 4;
     cal.rows = 9;
     cal.podiumCards = true;
-    cal.box = { t: 45.5, b: 91.2, l: 10.5, r: 89.5 };
-    cal.top = 45.5; cal.bot = 91.2;
+    cal.box = { t: 44.4, b: 90.2, l: 10.5, r: 89.5 };
+    cal.top = 44.4; cal.bot = 90.2;
     cal.cols = buildPodium6Cols();
     cal.podium = defaultPodiumCards();
     uiToast("Podium mode: Top 3 editable · #4–12 snapped");
@@ -9877,7 +9877,7 @@ function umSetFormat(fmt) {
 function umToggleHideRank() {
   const cal = ensureUploadCols();
   umPushHist();
-  cal.v = 7;
+  cal.v = 8;
   const rCol = (cal.cols || []).find(c => c.kind === "rank");
   if (rCol) {
     rCol.hide = !rCol.hide;
@@ -9888,7 +9888,7 @@ function umToggleHideRank() {
 function umTogglePodiumCards() {
   const cal = ensureUploadCols();
   umPushHist();
-  cal.v = 7;
+  cal.v = 8;
   cal.podiumCards = !cal.podiumCards;
   uiToast(cal.podiumCards ? "Top 3 Podium cards enabled" : "Top 3 Podium cards hidden");
   save(); renderUploadMapper();
@@ -10176,14 +10176,14 @@ function renderUploadMapper() {
     </div>
     <div class="um-stage-wrap">
       <div class="um-canvas-box"><canvas id="umCv" style="${z > 1 ? `max-height:none;width:${Math.round(z * 100)}%` : ""}"></canvas></div>
-      <div class="um-status">${cal.rows} rows · ${cols.length} columns · Tap a column or drag gold handles · v3.5</div>
+      <div class="um-status">${cal.rows} rows · ${cols.length} columns · Tap a column or drag gold handles · v3.6</div>
     </div>
     <div class="um-body">${bodyHtml}</div>
     <div class="um-tabs">
-      <button type="button" class="um-tab ${tb === "table" ? "on" : ""}" onclick="window._um.tab='table';renderUploadMapper()">⊞ 1 Table</button>
-      <button type="button" class="um-tab ${tb === "cols" ? "on" : ""}" onclick="window._um.tab='cols';renderUploadMapper()">▥ 2 Columns</button>
-      <button type="button" class="um-tab ${tb === "text" ? "on" : ""}" onclick="window._um.tab='text';renderUploadMapper()">T 3 Style</button>
-      <button type="button" class="um-tab ${tb === "podium" ? "on" : ""}" onclick="window._um.tab='podium';renderUploadMapper()">4 Podium</button>
+      <button type="button" class="um-tab ${tb === "table" ? "on" : ""}" onclick="window._um.tab='table';renderUploadMapper()">Table</button>
+      <button type="button" class="um-tab ${tb === "cols" ? "on" : ""}" onclick="window._um.tab='cols';renderUploadMapper()">Cols</button>
+      <button type="button" class="um-tab ${tb === "text" ? "on" : ""}" onclick="window._um.tab='text';renderUploadMapper()">Style</button>
+      <button type="button" class="um-tab ${tb === "podium" ? "on" : ""}" onclick="window._um.tab='podium';renderUploadMapper()">Podium</button>
     </div>`;
 
   bindUploadMapperCanvas();
@@ -10281,7 +10281,7 @@ function umAutoFix() {
   const meta = analyzeUploadedPoster(UT);
   window._utMeta = meta;
   S.cal = Object.assign({}, CAL0, {
-    v: 7,
+    v: 8,
     rows: meta.rows || Math.max(4, Math.min(25, S.teams.length || 12)),
     top: meta.top, bot: meta.bot, fs: meta.fs,
     box: Object.assign({}, meta.box),
@@ -10311,6 +10311,20 @@ function drawUploadMapper() {
   const sc = Math.max(1, W / 720);
 
   x.save();
+  // When Podium tab is open, highlight active 1ST/2ND/3RD card with crisp gold selection frame
+  if (window._um.tab === "podium" && cal.layout === "podium") {
+    const podArr = ensurePodiumArr(cal);
+    const pi = Math.max(0, Math.min(2, window._um.podIdx || 0));
+    podArr.forEach((p, idx) => {
+      const rx = (p.ncx - (p.nw || 20) * 0.55) * W / 100;
+      const rw = ((p.nw || 20) * 1.1) * W / 100;
+      const ry = (p.ny - 2.2) * H / 100;
+      const rh = ((p.sy - p.ny) + 4.4) * H / 100;
+      x.strokeStyle = idx === pi ? "#f5b94c" : "rgba(245,185,76,0.38)";
+      x.lineWidth = (idx === pi ? 2.8 : 1.4) * sc;
+      x.strokeRect(rx, ry, rw, rh);
+    });
+  }
   // Active column soft gold veil
   const scCol = cols[sel];
   if (scCol) {
