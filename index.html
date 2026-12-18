@@ -9968,68 +9968,48 @@ function renderUploadMapper() {
   if (tb === "table") {
     bodyHtml = `
       <div class="um-card">
-        <div class="um-card-t" style="display:flex;align-items:center;justify-content:space-between"><span>Poster Format (1-Tap Match)</span><button type="button" class="um-chip" style="padding:3px 9px;font-size:10px" onclick="umAutoFix()">Auto-Detect</button></div>
+        <div class="um-card-t" style="display:flex;align-items:center;justify-content:space-between"><span>1 · Choose Poster Type</span><button type="button" class="um-chip on" style="padding:4px 10px;font-size:10.5px" onclick="umAutoFix()">Auto-Fix</button></div>
         <div class="um-chips">
-          <button type="button" class="um-chip ${cal.layout === "flat" ? "on" : ""}" onclick="umSetFormat('flat')">Flat Table (#1–12)</button>
-          <button type="button" class="um-chip ${cal.layout === "podium" ? "on" : ""}" onclick="umSetFormat('podium')">Podium + #4–12</button>
-          <button type="button" class="um-chip ${cal.layout === "split" ? "on" : ""}" onclick="umSetFormat('split')">Split 2-Col</button>
+          <button type="button" class="um-chip ${cal.layout === "flat" ? "on" : ""}" onclick="umSetFormat('flat')">Normal List (#1–12)</button>
+          <button type="button" class="um-chip ${cal.layout === "podium" ? "on" : ""}" onclick="umSetFormat('podium')">Top 3 Podium + #4–12</button>
+          <button type="button" class="um-chip ${cal.layout === "split" ? "on" : ""}" onclick="umSetFormat('split')">2-Column List</button>
         </div>
-        <div class="um-chips" style="margin-top:7px">
-          <button type="button" class="um-chip ${((cols.find(c => c.kind === "rank") || {}).hide) ? "on" : ""}" onclick="umToggleHideRank()">Hide # (Pre-printed)</button>
-          ${cal.layout === "podium" ? `<button type="button" class="um-chip ${cal.podiumCards !== false ? "on" : ""}" onclick="umTogglePodiumCards()">Fill 1st–3rd Cards</button>` : ""}
-        </div>
-        <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)">
-          <div><div style="font-size:12.5px;font-weight:800">Start Rank</div><div style="font-size:10.5px;color:var(--mu)">Use #4 if your poster already has Top 3 boxes</div></div>
-          <div class="um-step">
-            <button type="button" onclick="umStepStartRank(-1)">−</button>
-            <span class="mono" style="font-size:13.5px;font-weight:900;min-width:30px;text-align:center">#${cal.startRank || 1}</span>
-            <button type="button" onclick="umStepStartRank(1)">+</button>
-          </div>
+        <div class="um-chips" style="margin-top:8px">
+          <button type="button" class="um-chip ${((cols.find(c => c.kind === "rank") || {}).hide) ? "on" : ""}" onclick="umToggleHideRank()">Poster already has 1, 2, 3...</button>
+          ${cal.layout === "podium" ? `<button type="button" class="um-chip ${cal.podiumCards !== false ? "on" : ""}" onclick="umTogglePodiumCards()">Fill 1st, 2nd & 3rd Boxes</button>` : ""}
         </div>
       </div>
       <div class="um-card">
-        <div class="um-card-t">Quick Column Presets</div>
-        <div class="um-chips">
-          <button type="button" class="um-chip ${cols.length === 7 ? "on" : ""}" onclick="umApplyPreset(7)">7 Cols (with MP)</button>
-          <button type="button" class="um-chip ${cols.length === 6 ? "on" : ""}" onclick="umApplyPreset(6)">6 Cols (No MP)</button>
-          <button type="button" class="um-chip ${cols.length === 5 ? "on" : ""}" onclick="umApplyPreset(5)">5 Cols (Compact)</button>
-        </div>
-      </div>
-      <div class="um-card">
-        <div class="row" style="justify-content:space-between;align-items:center">
-          <div><div style="font-size:13px;font-weight:800">Number of rows</div><div style="font-size:11px;color:var(--mu)">Match empty slots on your poster</div></div>
-          <div class="um-step">
-            <button type="button" onclick="umStepRows(-1)">−</button>
-            <span class="mono" style="font-size:14px;font-weight:900;min-width:26px;text-align:center">${cal.rows}</span>
-            <button type="button" onclick="umStepRows(1)">+</button>
-          </div>
-        </div>
-        <div class="row" style="justify-content:space-between;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--bd)">
-          <div><div style="font-size:13px;font-weight:800">Columns</div><div style="font-size:11px;color:var(--mu)">Add or remove a column divider</div></div>
-          <div class="um-step">
-            <button type="button" onclick="umEditColCount(-1)">−</button>
-            <span class="mono" style="font-size:14px;font-weight:900;min-width:26px;text-align:center">${cols.length}</span>
-            <button type="button" onclick="umEditColCount(1)">+</button>
-          </div>
-        </div>
-        <div class="row" style="justify-content:space-between;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--bd)">
-          <div><div style="font-size:13px;font-weight:800">Box Slant / Italic</div><div style="font-size:11px;color:var(--mu)">Tilt text to match slanted bars</div></div>
-          <div class="um-step">
-            <button type="button" onclick="umStepSlant(-2)">−</button>
-            <span class="mono" style="font-size:13px;font-weight:800;min-width:34px;text-align:center">${cal.slant || 0}°</span>
-            <button type="button" onclick="umStepSlant(2)">+</button>
-          </div>
-        </div>
-      </div>
-      <div class="um-card">
-        <div class="um-card-t">Fine-Tune Top & Bottom Edges</div>
+        <div class="um-card-t">2 · Move Table Up or Down</div>
         <div class="row" style="gap:7px">
           <button type="button" class="btn sm grow" onclick="umNudgeBox('t',-0.5)">Top ↑</button>
           <button type="button" class="btn sm grow" onclick="umNudgeBox('t',0.5)">Top ↓</button>
           <button type="button" class="btn sm grow" onclick="umNudgeBox('b',-0.5)">Bottom ↑</button>
           <button type="button" class="btn sm grow" onclick="umNudgeBox('b',0.5)">Bottom ↓</button>
         </div>
-      </div>`;
+      </div>
+      <details class="um-card" style="padding:10px 13px">
+        <summary style="cursor:pointer;font-size:12.5px;font-weight:800;color:var(--tx)">More Table Options (Rows, Start #, Columns)</summary>
+        <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)">
+          <div class="um-chips" style="margin-bottom:10px">
+            <button type="button" class="um-chip ${cols.length === 7 ? "on" : ""}" onclick="umApplyPreset(7)">7 Columns (with MP)</button>
+            <button type="button" class="um-chip ${cols.length === 6 ? "on" : ""}" onclick="umApplyPreset(6)">6 Columns (No MP)</button>
+            <button type="button" class="um-chip ${cols.length === 5 ? "on" : ""}" onclick="umApplyPreset(5)">5 Columns</button>
+          </div>
+          <div class="row" style="justify-content:space-between;align-items:center;margin-top:8px">
+            <div><div style="font-size:12.5px;font-weight:800">Number of Rows</div><div style="font-size:10.5px;color:var(--mu)">Empty rows in the table</div></div>
+            <div class="um-step"><button type="button" onclick="umStepRows(-1)">−</button><span class="mono" style="font-size:13.5px;font-weight:900;min-width:26px;text-align:center">${cal.rows}</span><button type="button" onclick="umStepRows(1)">+</button></div>
+          </div>
+          <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)">
+            <div><div style="font-size:12.5px;font-weight:800">First Row Rank</div><div style="font-size:10.5px;color:var(--mu)">#4 when Top 3 are above</div></div>
+            <div class="um-step"><button type="button" onclick="umStepStartRank(-1)">−</button><span class="mono" style="font-size:13.5px;font-weight:900;min-width:30px;text-align:center">#${cal.startRank || 1}</span><button type="button" onclick="umStepStartRank(1)">+</button></div>
+          </div>
+          <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)">
+            <div><div style="font-size:12.5px;font-weight:800">Tilt / Italic Angle</div><div style="font-size:10.5px;color:var(--mu)">Match slanted boxes</div></div>
+            <div class="um-step"><button type="button" onclick="umStepSlant(-2)">−</button><span class="mono" style="font-size:12.5px;font-weight:800;min-width:34px;text-align:center">${cal.slant || 0}°</span><button type="button" onclick="umStepSlant(2)">+</button></div>
+          </div>
+        </div>
+      </details>`;
   } else if (tb === "cols") {
     const kLab = (UM_KINDS.find(k => k[0] === col.kind) || ["", "Column"])[1];
     const isStat = ["mp", "win", "place", "kills", "total"].includes(col.kind);
@@ -10042,87 +10022,88 @@ function renderUploadMapper() {
               <button type="button" onclick="window._um.sel=(window._um.sel+1)%${cols.length};renderUploadMapper()">›</button>
             </div>
             <div>
-              <div style="font-size:13.5px;font-weight:900">Column ${ci + 1} of ${cols.length}</div>
-              <div style="font-size:11px;color:var(--p-hi);font-weight:800">${kLab}</div>
+              <div style="font-size:14px;font-weight:900">${kLab}</div>
+              <div style="font-size:10.5px;color:var(--mu)">Column ${ci + 1} of ${cols.length} · Tap poster to switch</div>
             </div>
           </div>
-          ${isStat ? `<button type="button" class="um-tbtn hi" onclick="umCopyStyleToStats()">Apply to all stats</button>` : ``}
+          ${isStat ? `<button type="button" class="um-tbtn hi" onclick="umCopyStyleToStats()">Match all stats</button>` : ``}
         </div>
-        <div class="um-card-t">Shows</div>
-        <div class="um-chips">${UM_KINDS.map(([k, lb]) => `<button type="button" class="um-chip ${col.kind === k ? "on" : ""}" onclick="umSetCol('kind','${k}')">${col.kind === k ? "✓ " : ""}${lb}</button>`).join("")}</div>
+        <div class="um-card-t">Move Text Slightly</div>
+        <div class="row" style="gap:6px;margin-bottom:10px">
+          <button type="button" class="btn sm grow" onclick="umNudgeCol(-0.4,0)">← Left</button>
+          <button type="button" class="btn sm grow" onclick="umNudgeCol(0,-0.4)">↑ Up</button>
+          <button type="button" class="btn sm grow" onclick="umNudgeCol(0,0.4)">↓ Down</button>
+          <button type="button" class="btn sm grow" onclick="umNudgeCol(0.4,0)">Right →</button>
+        </div>
+        <div class="row" style="justify-content:space-between;align-items:center;gap:10px;padding-top:10px;border-top:1px solid var(--bd)">
+          <div>
+            <div class="um-card-t" style="margin-bottom:4px">Text Size</div>
+            <div class="um-step">
+              <button type="button" onclick="umSetCol('size',Math.max(60,(S.cal.cols[${ci}].size||100)-8))">A−</button>
+              <button type="button" onclick="umSetCol('size',Math.min(160,(S.cal.cols[${ci}].size||100)+8))">A+</button>
+            </div>
+          </div>
+          <div class="grow">
+            <div class="um-card-t" style="margin-bottom:4px">Align</div>
+            <div class="seg">
+              ${[["left","Left"],["center","Center"],["right","Right"]].map(([v, lb]) => `<button type="button" class="${(col.align || "center") === v ? "on" : ""}" onclick="umSetCol('align','${v}')">${lb}</button>`).join("")}
+            </div>
+          </div>
+        </div>
       </div>
       <div class="um-card">
-        <div class="um-card-t">Colour</div>
+        <div class="um-card-t">Text Color</div>
         <div class="um-swatches">
-          <button type="button" class="um-chip ${(col.color || "auto") === "auto" ? "on" : ""}" onclick="umSetCol('color','auto')">${(col.color || "auto") === "auto" ? "✓ " : ""}Auto</button>
+          <button type="button" class="um-chip ${(col.color || "auto") === "auto" ? "on" : ""}" onclick="umSetCol('color','auto')">Auto Match</button>
           ${UM_SWATCHES.map(hex => `<button type="button" class="um-sw ${col.color === hex ? "on" : ""}" style="background:${hex}" aria-label="${hex}" onclick="umSetCol('color','${hex}')"></button>`).join("")}
-        </div>
-        <div class="row" style="justify-content:space-between;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--bd);gap:10px;flex-wrap:wrap">
-          <div>
-            <div class="um-card-t" style="margin-bottom:5px">Size</div>
-            <div class="um-step">
-              <button type="button" onclick="umSetCol('size',Math.max(60,(S.cal.cols[${ci}].size||100)-8))">−</button>
-              <span class="mono" style="font-size:13px;font-weight:800;min-width:40px;text-align:center">${col.size || 100}%</span>
-              <button type="button" onclick="umSetCol('size',Math.min(160,(S.cal.cols[${ci}].size||100)+8))">+</button>
-            </div>
-          </div>
-          <div class="grow" style="min-width:165px">
-            <div class="um-card-t" style="margin-bottom:5px">Align</div>
-            <div class="seg">
-              ${[["left","Left"],["center","Centre"],["right","Right"]].map(([v, lb]) => `<button type="button" class="${(col.align || "center") === v ? "on" : ""}" onclick="umSetCol('align','${v}')">${lb}</button>`).join("")}
-            </div>
-          </div>
         </div>
       </div>
       <details class="um-card" style="padding:10px 13px" ${window._um.more ? "open" : ""} ontoggle="window._um.more=this.open">
-        <summary style="cursor:pointer;font-size:12.5px;font-weight:800;color:var(--tx)">More options (Number style, Nudge, Reset)</summary>
+        <summary style="cursor:pointer;font-size:12.5px;font-weight:800;color:var(--tx)">Change what this column shows / Reset</summary>
         <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)">
-          ${col.kind !== "team" ? `
-          <div class="um-card-t">Number style</div>
-          <div class="um-chips">${[["1","1"],["01","01"],["#1","#1"],["1ST","1ST"]].map(([v, lb]) => `<button type="button" class="um-chip ${(col.numFmt || "1") === v ? "on" : ""}" onclick="umSetCol('numFmt','${v}')">${(col.numFmt || "1") === v ? "✓ " : ""}${lb}</button>`).join("")}</div>
-          <label class="row" style="justify-content:space-between;align-items:center;margin-top:12px;cursor:pointer">
-            <span style="font-size:12.5px;font-weight:700">Leave 0 empty</span>
-            <input type="checkbox" style="width:auto;transform:scale(1.15)" ${col.zeroEmpty ? "checked" : ""} onchange="umSetCol('zeroEmpty',this.checked)">
-          </label>` : ``}
-          <div class="um-card-t" style="margin-top:12px">Nudge text</div>
-          <div class="um-nudge">
-            <button type="button" onclick="umNudgeCol(-0.35,0)">‹</button>
-            <button type="button" onclick="umNudgeCol(0.35,0)">›</button>
-            <button type="button" onclick="umNudgeCol(0,-0.35)">↑</button>
-            <button type="button" onclick="umNudgeCol(0,0.35)">↓</button>
-          </div>
-          <div class="row" style="gap:8px;margin-top:12px">
-            <button type="button" class="btn sm grow" onclick="umResetCol()">↺ Reset column</button>
-            <button type="button" class="btn sm grow" onclick="umSetCol('kind','none')">Hide column</button>
+          <div class="um-chips">${UM_KINDS.map(([k, lb]) => `<button type="button" class="um-chip ${col.kind === k ? "on" : ""}" onclick="umSetCol('kind','${k}')">${lb}</button>`).join("")}</div>
+          <div class="row" style="gap:8px;margin-top:10px">
+            <button type="button" class="btn sm grow" onclick="umResetCol()">Reset Column</button>
+            <button type="button" class="btn sm grow" onclick="umSetCol('kind','none')">Hide Column</button>
           </div>
         </div>
       </details>`;
   } else if (tb === "podium") {
     const podArr = ensurePodiumArr(cal);
     const pi = Math.max(0, Math.min(2, window._um.podIdx || 0));
+    const pm = window._um.podMode || "all";
     const p = podArr[pi];
-    const pLbl = ["1ST Card", "2ND Card", "3RD Card"][pi];
     bodyHtml = `
       <div class="um-card">
-        <div class="um-card-t" style="display:flex;align-items:center;justify-content:space-between"><span>Edit Top 3 Podium Cards</span><button type="button" class="um-chip" style="padding:3px 9px;font-size:10px" onclick="umPodReset()">Reset</button></div>
+        <div class="um-card-t" style="display:flex;align-items:center;justify-content:space-between"><span>1 · Pick Winner Card (or drag on poster)</span><button type="button" class="um-chip" style="padding:3px 9px;font-size:10px" onclick="umPodReset()">Reset</button></div>
         <div class="um-chips">
-          ${["1ST", "2ND", "3RD"].map((lb, idx) => `<button type="button" class="um-chip ${pi === idx ? "on" : ""}" onclick="window._um.podIdx=${idx};renderUploadMapper()">${lb} Card</button>`).join("")}
+          ${["1ST Place", "2ND Place", "3RD Place"].map((lb, idx) => `<button type="button" class="um-chip ${pi === idx ? "on" : ""}" onclick="window._um.podIdx=${idx};renderUploadMapper()">${lb}</button>`).join("")}
         </div>
       </div>
       <div class="um-card">
-        <div class="um-card-t">${pLbl} · Position & Size</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <div class="um-step" style="justify-content:space-between"><span style="font-size:10.5px;font-weight:800;color:var(--mu)">Name X</span><button type="button" onclick="umPodNudge('ncx',-0.5)">−</button><span class="mono" style="font-size:11px;min-width:26px;text-align:center">${(+p.ncx).toFixed(1)}</span><button type="button" onclick="umPodNudge('ncx',0.5)">+</button></div>
-          <div class="um-step" style="justify-content:space-between"><span style="font-size:10.5px;font-weight:800;color:var(--mu)">Name Y</span><button type="button" onclick="umPodNudge('ny',-0.4)">−</button><span class="mono" style="font-size:11px;min-width:26px;text-align:center">${(+p.ny).toFixed(1)}</span><button type="button" onclick="umPodNudge('ny',0.4)">+</button></div>
-          <div class="um-step" style="justify-content:space-between"><span style="font-size:10.5px;font-weight:800;color:var(--mu)">Stats Y</span><button type="button" onclick="umPodNudge('sy',-0.4)">−</button><span class="mono" style="font-size:11px;min-width:26px;text-align:center">${(+p.sy).toFixed(1)}</span><button type="button" onclick="umPodNudge('sy',0.4)">+</button></div>
-          <div class="um-step" style="justify-content:space-between"><span style="font-size:10.5px;font-weight:800;color:var(--mu)">Stats X</span><button type="button" onclick="umPodShiftStats(-0.4)">−</button><span class="mono" style="font-size:11px;min-width:26px;text-align:center">${(+p.sxs[0]).toFixed(1)}</span><button type="button" onclick="umPodShiftStats(0.4)">+</button></div>
-          <div class="um-step" style="justify-content:space-between"><span style="font-size:10.5px;font-weight:800;color:var(--mu)">Name Sz</span><button type="button" onclick="umPodNudge('nSize',-4)">−</button><span class="mono" style="font-size:11px;min-width:26px;text-align:center">${p.nSize||80}</span><button type="button" onclick="umPodNudge('nSize',4)">+</button></div>
-          <div class="um-step" style="justify-content:space-between"><span style="font-size:10.5px;font-weight:800;color:var(--mu)">Stat Sz</span><button type="button" onclick="umPodNudge('sSize',-4)">−</button><span class="mono" style="font-size:11px;min-width:26px;text-align:center">${p.sSize||76}</span><button type="button" onclick="umPodNudge('sSize',4)">+</button></div>
+        <div class="um-card-t">2 · Move & Resize</div>
+        <div class="um-chips" style="margin-bottom:9px">
+          <button type="button" class="um-chip ${pm==='all'?'on':''}" onclick="window._um.podMode='all';renderUploadMapper()">Whole Card</button>
+          <button type="button" class="um-chip ${pm==='name'?'on':''}" onclick="window._um.podMode='name';renderUploadMapper()">Team Name</button>
+          <button type="button" class="um-chip ${pm==='stats'?'on':''}" onclick="window._um.podMode='stats';renderUploadMapper()">Numbers</button>
         </div>
-        <div class="um-chips" style="margin-top:9px">
-          <button type="button" class="um-chip ${(p.ink||'white')==='white'?'on':''}" onclick="umPodInk('white')">White Ink</button>
-          <button type="button" class="um-chip ${p.ink==='navy'?'on':''}" onclick="umPodInk('navy')">Dark Navy</button>
-          <button type="button" class="um-chip ${p.ink==='auto'?'on':''}" onclick="umPodInk('auto')">Auto Match</button>
+        <div class="row" style="gap:6px;margin-bottom:10px">
+          <button type="button" class="btn sm grow" onclick="umPodMove(-0.5,0)">← Left</button>
+          <button type="button" class="btn sm grow" onclick="umPodMove(0,-0.4)">↑ Up</button>
+          <button type="button" class="btn sm grow" onclick="umPodMove(0,0.4)">↓ Down</button>
+          <button type="button" class="btn sm grow" onclick="umPodMove(0.5,0)">Right →</button>
+        </div>
+        <div class="row" style="justify-content:space-between;align-items:center;gap:8px;padding-top:9px;border-top:1px solid var(--bd)">
+          <div class="um-step">
+            <button type="button" onclick="umPodSize(-5)">A−</button>
+            <span style="font-size:11px;font-weight:800;padding:0 6px;color:var(--mu)">Size</span>
+            <button type="button" onclick="umPodSize(5)">A+</button>
+          </div>
+          <div class="um-chips" style="margin:0">
+            <button type="button" class="um-chip ${(p.ink||'white')==='white'?'on':''}" onclick="umPodInk('white')">White</button>
+            <button type="button" class="um-chip ${p.ink==='navy'?'on':''}" onclick="umPodInk('navy')">Dark</button>
+            <button type="button" class="um-chip ${p.ink==='auto'?'on':''}" onclick="umPodInk('auto')">Auto</button>
+          </div>
         </div>
       </div>`;
   } else {
@@ -10176,7 +10157,7 @@ function renderUploadMapper() {
     </div>
     <div class="um-stage-wrap">
       <div class="um-canvas-box"><canvas id="umCv" style="${z > 1 ? `max-height:none;width:${Math.round(z * 100)}%` : ""}"></canvas></div>
-      <div class="um-status">${cal.rows} rows · ${cols.length} columns · Tap a column or drag gold handles · v3.7</div>
+      <div class="um-status">${tb === "podium" ? "Drag the gold box on the poster to move 1ST / 2ND / 3RD · v3.8" : "Tap any column or drag the gold dots to align · v3.8"}</div>
     </div>
     <div class="um-body">${bodyHtml}</div>
     <div class="um-tabs">
@@ -10190,6 +10171,28 @@ function renderUploadMapper() {
   drawUploadMapper();
 }
 
+function umPodMove(dx, dy) {
+  const cal = ensureUploadCols(), pod = ensurePodiumArr(cal), pi = Math.max(0, Math.min(2, window._um.podIdx || 0));
+  const m = window._um.podMode || "all", pc = pod[pi];
+  umPushHist();
+  if (m === "all" || m === "name") {
+    pc.ncx = +Math.max(8, Math.min(92, (+pc.ncx || 50) + dx)).toFixed(2);
+    pc.ny = +Math.max(5, Math.min(90, (+pc.ny || 25) + dy)).toFixed(2);
+  }
+  if (m === "all" || m === "stats") {
+    pc.sy = +Math.max(8, Math.min(94, (+pc.sy || 32) + dy)).toFixed(2);
+    pc.sxs = (pc.sxs || []).map(v => +Math.max(4, Math.min(96, v + dx)).toFixed(2));
+  }
+  save(); renderUploadMapper();
+}
+function umPodSize(d) {
+  const cal = ensureUploadCols(), pod = ensurePodiumArr(cal), pi = Math.max(0, Math.min(2, window._um.podIdx || 0));
+  const m = window._um.podMode || "all", pc = pod[pi];
+  umPushHist();
+  if (m === "all" || m === "name") pc.nSize = Math.max(48, Math.min(140, (pc.nSize || 80) + d));
+  if (m === "all" || m === "stats") pc.sSize = Math.max(48, Math.min(140, (pc.sSize || 76) + d));
+  save(); renderUploadMapper();
+}
 function umPodNudge(k, d) {
   const cal = ensureUploadCols(), pod = ensurePodiumArr(cal), pi = Math.max(0, Math.min(2, window._um.podIdx || 0));
   umPushHist();
