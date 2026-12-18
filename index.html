@@ -5084,7 +5084,8 @@ function gpSet(k, v, rerenderUI) {
 }
 const PE0 = () => ({
   chOv: "auto", chSc: 100, chX: 0, chY: 0, chOp: 100, chFlip: 0, chGlow: 100,
-  headSc: 100, showGhost: 1,
+  headSc: 100, headX: 0, headY: 0, headAl: "auto", headCol: "", showGhost: 1,
+  tblY: 0, tblOp: 100,
   fx: "auto", bgDim: 60, frame: "gold",
   colA: "", colB: "", colC: "", fHue: 0, fSat: 100, fBri: 100, fCon: 100,
   stickers: []
@@ -5110,7 +5111,7 @@ function PE() {
 function hasVisualStyleChanges() {
   const d = window._edDraft || PE0();
   const base = PE0();
-  const keys = ["chOv","chSc","chX","chY","chOp","chFlip","chGlow","headSc","showGhost","fx","bgDim","frame","colA","colB","colC","fHue","fSat","fBri","fCon"];
+  const keys = ["chOv","chSc","chX","chY","chOp","chFlip","chGlow","headSc","headX","headY","headAl","headCol","showGhost","tblY","tblOp","fx","bgDim","frame","colA","colB","colC","fHue","fSat","fBri","fCon"];
   for (let i = 0; i < keys.length; i++) {
     const k = keys[i];
     if (d[k] !== base[k]) return true;
@@ -9216,7 +9217,20 @@ function renderProEditorSheet(focusHint) {
         <div class="grow"><label class="flab" style="margin-top:0">Poster Font</label><select onchange="S.font=this.value;edRedraw();updateProEdHeader()"><option value="auto">Auto (Pro Pairing)</option>${FONTS.map(n => `<option value="${n}" ${S.font === n ? "selected" : ""}>${n}</option>`).join("")}</select></div>
         <div style="padding-top:16px"><label class="chk" style="margin:0"><input type="checkbox" ${pe.showGhost !== 0 ? "checked" : ""} onchange="edSet('showGhost',this.checked?1:0)"> Watermark</label></div>
       </div>
-      <div class="cg-item" style="margin-top:8px"><div class="cg-head"><span>Heading Size</span><b id="edHeadScV">${pe.headSc ?? 100}%</b></div><input type="range" min="70" max="135" step="1" value="${pe.headSc ?? 100}" oninput="document.getElementById('edHeadScV').textContent=this.value+'%';edSet('headSc',+this.value)"></div>`;
+      <div class="pe-sec" style="display:flex;align-items:center;justify-content:space-between"><span>Text &amp; Table Position</span><button type="button" class="btn sm" style="min-height:26px;padding:0 9px;font-size:10.5px" onclick="edSet('headSc',100);edSet('headX',0);edSet('headY',0);edSet('headAl','auto');edSet('headCol','');edSet('tblY',0);edSet('tblOp',100,true);uiToast('Positions reset')">Reset</button></div>
+      <div class="row" style="gap:6px;margin-bottom:8px;align-items:center">
+        <div class="seg" style="flex:1;margin:0">
+          ${[["auto","Auto"],["left","Left"],["center","Center"],["right","Right"]].map(([k,l])=>`<button type="button" class="${(pe.headAl||"auto")===k?"on":""}" onclick="edSet('headAl','${k}',true)">${l}</button>`).join("")}
+        </div>
+        <input type="color" title="Custom title color" value="${pe.headCol || '#ffffff'}" style="width:36px;height:36px;border-radius:10px;border:1px solid var(--bd);background:transparent;padding:2px;cursor:pointer" oninput="edSet('headCol',this.value)">
+      </div>
+      <div class="cg-grid">
+        <div class="cg-item"><div class="cg-head"><span>Heading Size</span><b id="edHeadScV">${pe.headSc ?? 100}%</b></div><input type="range" min="70" max="135" step="1" value="${pe.headSc ?? 100}" oninput="document.getElementById('edHeadScV').textContent=this.value+'%';edSet('headSc',+this.value)"></div>
+        <div class="cg-item"><div class="cg-head"><span>Title Pos X</span><b id="edHeadXV">${pe.headX ?? 0}px</b></div><input type="range" min="-260" max="260" step="4" value="${pe.headX ?? 0}" oninput="document.getElementById('edHeadXV').textContent=this.value+'px';edSet('headX',+this.value)"></div>
+        <div class="cg-item"><div class="cg-head"><span>Title Pos Y</span><b id="edHeadYV">${pe.headY ?? 0}px</b></div><input type="range" min="-120" max="160" step="4" value="${pe.headY ?? 0}" oninput="document.getElementById('edHeadYV').textContent=this.value+'px';edSet('headY',+this.value)"></div>
+        <div class="cg-item"><div class="cg-head"><span>Table Offset Y</span><b id="edTblYV">${pe.tblY ?? 0}px</b></div><input type="range" min="-90" max="120" step="4" value="${pe.tblY ?? 0}" oninput="document.getElementById('edTblYV').textContent=this.value+'px';edSet('tblY',+this.value)"></div>
+        <div class="cg-item" style="grid-column:1/-1"><div class="cg-head"><span>Table Row Opacity</span><b id="edTblOpV">${pe.tblOp ?? 100}%</b></div><input type="range" min="55" max="100" step="1" value="${pe.tblOp ?? 100}" oninput="document.getElementById('edTblOpV').textContent=this.value+'%';edSet('tblOp',+this.value)"></div>
+      </div>`;
     if (focusHint === "footer") {
       const fs = document.getElementById("edFootSec"); if (fs) fs.scrollIntoView({ behavior: "smooth" });
     } else if (focusHint === "logo") {
@@ -9274,12 +9288,12 @@ function renderProEditorSheet(focusHint) {
   } else if (curTab === "badges") {
     const selIdx = window._edSel && window._edSel.type === "sticker" ? window._edSel.idx : -1;
     sh.innerHTML = `
-      <div class="pe-sec" style="margin-top:0">Add Floating Badges (Drag directly on poster)</div>
+      <div class="pe-sec" style="margin-top:0">Floating Text &amp; Badges (Drag directly on poster)</div>
       <div class="row wrap" style="gap:6px">
-        <button type="button" class="btn sm p" onclick="edAddSticker('₹10,000 PRIZE','#09090b','#facc15')">+ Prize Pool</button>
-        <button type="button" class="btn sm" onclick="edAddSticker('FREE ENTRY','#ffffff','#16a34a')">+ Free Entry</button>
-        <button type="button" class="btn sm" onclick="edAddSticker('LIVE NOW','#ffffff','#dc2626')">+ Live</button>
-        <button type="button" class="btn sm" onclick="edAddSticker('CUSTOM BADGE','#ffffff','#1e293b')">+ Custom</button>
+        <button type="button" class="btn sm p" onclick="edAddSticker('FINALS DAY 1','#ffffff','#facc15','outline')">+ Add Text</button>
+        <button type="button" class="btn sm" onclick="edAddSticker('₹10,000 PRIZE','#09090b','#facc15','pill')">+ Prize Pool</button>
+        <button type="button" class="btn sm" onclick="edAddSticker('FREE ENTRY','#ffffff','#16a34a','dark')">+ Dark Plate</button>
+        <button type="button" class="btn sm" onclick="edAddSticker('LIVE NOW','#ffffff','#dc2626','pill')">+ Live</button>
       </div>
       ${pe.stickers.length ? pe.stickers.map((st, idx) => `<div class="stk-card ${idx === selIdx ? "sel" : ""}" onclick="window._edSel={type:'sticker',idx:${idx}};edRedraw()">
         <div class="stk-top">
@@ -9288,8 +9302,12 @@ function renderProEditorSheet(focusHint) {
           <input type="color" title="Pill background" value="${st.bg || '#facc15'}" oninput="edUpdSticker(${idx},'bg',this.value)">
           <button type="button" class="btn sm" onclick="event.stopPropagation();edDelSticker(${idx})" aria-label="Remove badge">${I.x}</button>
         </div>
+        <div class="seg" style="margin:6px 0 8px">
+          ${[["pill","Pill"],["dark","Dark"],["outline","Outline"],["clean","Clean"]].map(([sk,sl])=>`<button type="button" class="${(st.style||"pill")===sk?"on":""}" onclick="event.stopPropagation();edUpdSticker(${idx},'style','${sk}');renderProEditorSheet()">${sl}</button>`).join("")}
+        </div>
         <div class="cg-grid">
-          <div class="cg-item"><div class="cg-head"><span>Size</span><b>${st.size || 28}px</b></div><input type="range" min="16" max="68" step="1" value="${st.size || 28}" oninput="this.previousElementSibling.lastElementChild.textContent=this.value+'px';edUpdSticker(${idx},'size',+this.value)"></div>
+          <div class="cg-item"><div class="cg-head"><span>Size</span><b>${st.size || 28}px</b></div><input type="range" min="14" max="84" step="1" value="${st.size || 28}" oninput="this.previousElementSibling.lastElementChild.textContent=this.value+'px';edUpdSticker(${idx},'size',+this.value)"></div>
+          <div class="cg-item"><div class="cg-head"><span>Rotate</span><b>${st.rot || 0}°</b></div><input type="range" min="-25" max="25" step="1" value="${st.rot || 0}" oninput="this.previousElementSibling.lastElementChild.textContent=this.value+'°';edUpdSticker(${idx},'rot',+this.value)"></div>
           <div class="cg-item"><div class="cg-head"><span>Pos X</span><b>${st.x || 540}</b></div><input type="range" min="60" max="1020" step="4" value="${st.x || 540}" oninput="this.previousElementSibling.lastElementChild.textContent=this.value;edUpdSticker(${idx},'x',+this.value)"></div>
           <div class="cg-item" style="grid-column:1/-1"><div class="cg-head"><span>Pos Y</span><b>${st.y || 320}</b></div><input type="range" min="50" max="1300" step="4" value="${st.y || 320}" oninput="this.previousElementSibling.lastElementChild.textContent=this.value;edUpdSticker(${idx},'y',+this.value)"></div>
         </div>
@@ -10332,12 +10350,16 @@ function logoL(x, X, Y, w, h) {
 function sparkles(x, W, H) { let sd = 11; const rnd = () => (sd = (sd * 9301 + 49297) % 233280) / 233280; x.fillStyle = "#fff"; for (let i = 0; i < 60; i++) { x.globalAlpha = 0.1 + rnd() * 0.45; x.beginPath(); x.arc(rnd() * W, rnd() * H * 0.8, 1 + rnd() * 3, 0, 7); x.fill(); } x.globalAlpha = 1; }
 function headL(x, T, W, def, sub) {
   logoL(x, 40, 30, 220, 110);
-  const hs = Math.max(0.7, Math.min(1.35, +(PE().headSc ?? 100) / 100));
+  const _pe = PE();
+  const hs = Math.max(0.7, Math.min(1.35, +(_pe.headSc ?? 100) / 100));
+  const hxOff = +_pe.headX || 0, hyOff = +_pe.headY || 0;
+  const hAl = ["left", "center", "right"].includes(_pe.headAl) ? _pe.headAl : "center";
+  const baseX = (hAl === "left" ? 64 : hAl === "right" ? W - 64 : W / 2) + hxOff;
   const hd = (S.ph || def).toUpperCase(); let fs = Math.round(190 * hs); x.font = "900 " + fs + "px " + FT;
   while (x.measureText(hd).width > W - 120 && fs > 44) { fs -= 4; x.font = "900 " + fs + "px " + FT; }
-  const g = x.createLinearGradient(0, 60, 0, 260); g.addColorStop(0, "#fff7d6"); g.addColorStop(1, "#f59e0b");
-  x.fillStyle = g; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(hd, W / 2, 175);
-  x.fillStyle = "#ffffffdd"; x.font = "700 34px " + FF; x.fillText(S.psub || ((S.mode && S.mode !== "squad" ? modeLabel(S.mode).toUpperCase() + " · " : "") + sub), W / 2, 280);
+  const g = x.createLinearGradient(0, 60 + hyOff, 0, 260 + hyOff); g.addColorStop(0, "#fff7d6"); g.addColorStop(1, "#f59e0b");
+  x.fillStyle = _pe.headCol || g; x.textAlign = hAl; x.textBaseline = "middle"; x.fillText(hd, baseX, 175 + hyOff);
+  x.fillStyle = "#ffffffdd"; x.font = "700 34px " + FF; x.fillText(S.psub || ((S.mode && S.mode !== "squad" ? modeLabel(S.mode).toUpperCase() + " · " : "") + sub), baseX, 280 + hyOff);
 }
 function finishL(x, T, W, H) {
   const fr = PE().frame || "gold";
@@ -10380,22 +10402,49 @@ function drawStickersL(x, T, W, H) {
   list.forEach((st, stIdx) => {
     const txt = String(st.text || "").trim();
     if (!txt) return;
-    const sz = Math.max(14, Math.min(72, +st.size || 28));
+    const sz = Math.max(14, Math.min(84, +st.size || 28));
     const sx = Math.max(40, Math.min(W - 40, +st.x || W / 2));
     const sy = Math.max(40, Math.min(H - 40, +st.y || 320));
+    const rot = ((+st.rot || 0) * Math.PI) / 180;
+    const style = st.style || "pill";
     x.save();
+    x.translate(sx, sy);
+    if (rot) x.rotate(rot);
     x.font = "900 " + sz + "px " + FT;
     const tw = x.measureText(txt).width;
     const padX = Math.round(sz * 0.72), padY = Math.round(sz * 0.36);
     const bw = tw + padX * 2, bh = sz + padY * 2;
-    x.shadowColor = "rgba(0,0,0,0.55)"; x.shadowBlur = 18; x.shadowOffsetY = 5;
-    rr(x, 0, sx - bw / 2, sy - bh / 2, bw, bh, Math.round(bh / 2), st.bg || "#facc15");
-    x.shadowBlur = 0; x.shadowOffsetY = 0;
-    x.strokeStyle = "rgba(255,255,255,0.35)"; x.lineWidth = 2;
-    x.beginPath(); x.roundRect(sx - bw / 2, sy - bh / 2, bw, bh, Math.round(bh / 2)); x.stroke();
-    x.fillStyle = st.col || "#09090b";
     x.textAlign = "center"; x.textBaseline = "middle";
-    x.fillText(txt, sx, sy + 1);
+
+    if (style === "clean") {
+      x.shadowColor = "rgba(0,0,0,0.72)"; x.shadowBlur = 16; x.shadowOffsetY = 4;
+      x.fillStyle = st.col || "#ffffff";
+      x.fillText(txt, 0, 1);
+    } else if (style === "outline") {
+      x.shadowColor = (st.bg || T.c || "#facc15") + "66"; x.shadowBlur = 18;
+      x.lineWidth = Math.max(4, Math.round(sz * 0.14));
+      x.strokeStyle = "#08080b";
+      x.lineJoin = "round";
+      x.strokeText(txt, 0, 1);
+      x.fillStyle = st.col || "#ffffff";
+      x.fillText(txt, 0, 1);
+    } else if (style === "dark") {
+      x.shadowColor = "rgba(0,0,0,0.62)"; x.shadowBlur = 20; x.shadowOffsetY = 6;
+      rr(x, 0, -bw / 2, -bh / 2, bw, bh, 14, "rgba(10,10,14,0.86)");
+      x.shadowBlur = 0; x.shadowOffsetY = 0;
+      x.strokeStyle = st.bg || T.c || "#facc15"; x.lineWidth = 2.4;
+      x.beginPath(); x.roundRect(-bw / 2, -bh / 2, bw, bh, 14); x.stroke();
+      x.fillStyle = st.col || "#ffffff";
+      x.fillText(txt, 0, 1);
+    } else {
+      x.shadowColor = "rgba(0,0,0,0.55)"; x.shadowBlur = 18; x.shadowOffsetY = 5;
+      rr(x, 0, -bw / 2, -bh / 2, bw, bh, Math.round(bh / 2), st.bg || "#facc15");
+      x.shadowBlur = 0; x.shadowOffsetY = 0;
+      x.strokeStyle = "rgba(255,255,255,0.35)"; x.lineWidth = 2;
+      x.beginPath(); x.roundRect(-bw / 2, -bh / 2, bw, bh, Math.round(bh / 2)); x.stroke();
+      x.fillStyle = st.col || "#09090b";
+      x.fillText(txt, 0, 1);
+    }
     x.restore();
     if (window._edHits) window._edHits.stickers.push({ idx: stIdx, x: sx - bw / 2, y: sy - bh / 2, w: bw, h: bh });
   });
@@ -10807,14 +10856,19 @@ function stdL(x, T, W, H) {
   ghostWord(x, modeUpper + " STANDINGS", W, 155, 138, T.c);
 
   const drawStyledRows = (list, startRank, startY, endY, style) => {
+    const _pe = PE();
+    const _ty = Math.max(-90, Math.min(120, +_pe.tblY || 0));
+    const _tOp = Math.max(0.55, Math.min(1, +(_pe.tblOp ?? 100) / 100));
+    const effStartY = startY + _ty, effEndY = Math.min(H - 68, endY + _ty);
     const maxShow = Math.min(list.length, 16);
     const shown = list.slice(0, maxShow);
-    const availH = endY - startY;
+    const availH = Math.max(180, effEndY - effStartY);
+    x.save(); x.globalAlpha = _tOp;
     const rowCount = Math.max(shown.length, 1);
     const gap = rowCount > 12 ? 5 : 8;
     const useHier = (!["editorial","prism","neon","arena"].includes(style)) && startRank === 1 && rowCount >= 5 && rowCount <= 12;
     const baseRowH = Math.min(60, Math.max(34, Math.floor((availH - (useHier ? 24 : 0)) / rowCount) - gap));
-    let y = startY;
+    let y = effStartY;
     shown.forEach((t, idx) => {
       const rank = startRank + idx;
       const isTop = rank === 1, isPod = rank <= 3;
@@ -10934,6 +10988,7 @@ function stdL(x, T, W, H) {
       }
       y += rowH + gap;
     });
+    x.restore();
   };
 
   if (lay === "split") {
