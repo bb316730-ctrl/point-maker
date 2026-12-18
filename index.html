@@ -2,6 +2,7 @@
 <html lang="en" data-pal="earth">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pointr — Esports Point Maker</title>
 <meta name="description" content="Pointr: scan Free Fire &amp; BGMI match results, get instant standings, MVP stats, and broadcast-ready posters.">
@@ -9430,7 +9431,12 @@ function buildColsFromMeta(meta) {
     hide: kind === "rank" ? hideRank : false
   });
   if (meta && Array.isArray(meta.rawCols) && meta.rawCols.length >= 5) {
-    return meta.rawCols.map(c => mk(c.x0, c.x1, c.kind, c.kind === "team" ? "left" : "center"));
+    let rc = meta.rawCols.map(c => Object.assign({}, c));
+    if (meta.layout === "podium" && rc.length === 7 && rc[1].kind === "team" && rc[2].kind === "mp") {
+      rc[1] = { x0: rc[1].x0, x1: rc[2].x1, kind: "team" };
+      rc.splice(2, 1);
+    }
+    return rc.map(c => mk(c.x0, c.x1, c.kind, c.kind === "team" ? "left" : "center"));
   }
   // Clean 7-column fallback (# | Team | MP | Wins | Place | Kills | Total)
   return [
@@ -9446,11 +9452,11 @@ function buildColsFromMeta(meta) {
 function ensureUploadCols() {
   if (!S.cal || typeof S.cal !== "object") S.cal = Object.assign({}, CAL0);
   // Auto-upgrade legacy saved calibrations (< v3) so existing uploaded posters get Podium + Smart Ink + Auto-Hide Rank automatically
-  if (UT && (!S.cal.v || S.cal.v < 3)) {
+  if (UT && (!S.cal.v || S.cal.v < 4)) {
     const meta = analyzeUploadedPoster(UT);
     window._utMeta = meta;
     S.cal = Object.assign({}, CAL0, {
-      v: 3,
+      v: 4,
       rows: meta.rows || S.cal.rows || 12,
       top: meta.top, bot: meta.bot, fs: meta.fs,
       box: Object.assign({}, meta.box),
@@ -9811,7 +9817,7 @@ function closeUploadMapper(saveChanges) {
 function umSetFormat(fmt) {
   const cal = ensureUploadCols();
   umPushHist();
-  cal.v = 3;
+  cal.v = 4;
   cal.layout = fmt;
   if (fmt === "podium") {
     cal.startRank = 4;
@@ -9842,7 +9848,7 @@ function umSetFormat(fmt) {
 function umToggleHideRank() {
   const cal = ensureUploadCols();
   umPushHist();
-  cal.v = 3;
+  cal.v = 4;
   const rCol = (cal.cols || []).find(c => c.kind === "rank");
   if (rCol) {
     rCol.hide = !rCol.hide;
@@ -9853,7 +9859,7 @@ function umToggleHideRank() {
 function umTogglePodiumCards() {
   const cal = ensureUploadCols();
   umPushHist();
-  cal.v = 3;
+  cal.v = 4;
   cal.podiumCards = !cal.podiumCards;
   uiToast(cal.podiumCards ? "Top 3 Podium cards enabled" : "Top 3 Podium cards hidden");
   save(); renderUploadMapper();
@@ -10113,7 +10119,7 @@ function renderUploadMapper() {
     </div>
     <div class="um-stage-wrap">
       <div class="um-canvas-box"><canvas id="umCv" style="${z > 1 ? `max-height:none;width:${Math.round(z * 100)}%` : ""}"></canvas></div>
-      <div class="um-status">${cal.rows} rows · ${cols.length} columns · Tap a column or drag gold handles</div>
+      <div class="um-status">${cal.rows} rows · ${cols.length} columns · Tap a column or drag gold handles · v3.2</div>
     </div>
     <div class="um-body">${bodyHtml}</div>
     <div class="um-tabs">
@@ -10191,7 +10197,7 @@ function umAutoFix() {
   const meta = analyzeUploadedPoster(UT);
   window._utMeta = meta;
   S.cal = Object.assign({}, CAL0, {
-    v: 3,
+    v: 4,
     rows: meta.rows || Math.max(4, Math.min(25, S.teams.length || 12)),
     top: meta.top, bot: meta.bot, fs: meta.fs,
     box: Object.assign({}, meta.box),
