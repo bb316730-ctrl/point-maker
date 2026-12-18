@@ -8622,7 +8622,7 @@ function posterStudioUI() {
     `<div class="pt-rail" style="margin-bottom:10px">${PTS.map(([k, lab]) => `<button type="button" class="pt-card ${t === k ? "on" : ""}" onclick="window._activeColItem=null;S.pt='${k}';save();go()"><span class="pt-ic">${ptIcons[k] || I.poster}</span><span>${lab}</span></button>`).join("")}</div>` +
     `<div id="posterStageOuter" class="poster-stage-outer">
       <div class="ps-bar">
-        <div class="ps-pill" id="psPill">${(up && UT) ? `My Uploaded Poster <button type="button" onclick="event.stopPropagation();openUploadMapper()" style="margin-left:6px;padding:2px 9px;border-radius:99px;border:1px solid rgba(210,184,142,0.55);background:rgba(185,157,115,0.22);color:var(--p-hi);font-size:10px;font-weight:800;cursor:pointer">Fix Fit / Podium</button><button type="button" onclick="event.stopPropagation();S.tm='b';save();go()" style="margin-left:4px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd-hi);background:var(--bg2);color:var(--tx);font-size:10px;font-weight:800;cursor:pointer">Built-in</button>` : (window._activeColItem ? `★ ${esc(window._activeColItem.name)} <button type="button" onclick="event.stopPropagation();window._activeColItem=null;go()" style="margin-left:6px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd-hi);background:var(--bg2);color:var(--tx);font-size:10px;font-weight:800;cursor:pointer">Original</button>` : `${esc(curTpl.n)} <span class="ps-cnt">${curPos + 1}/${list.length} · ${layLabel(curTpl.lay)}</span>`)}</div>
+        <div class="ps-pill" id="psPill">${(up && UT) ? `My Uploaded Poster <button type="button" onclick="event.stopPropagation();openUploadMapper()" style="margin-left:6px;padding:3px 10px;border-radius:99px;border:1px solid #F3D97E;background:#D4AF37;color:#111111;font-size:10.5px;font-weight:900;cursor:pointer;letter-spacing:0.2px">Fix Fit / Podium</button><button type="button" onclick="event.stopPropagation();S.tm='b';save();go()" style="margin-left:4px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd-hi);background:var(--bg2);color:var(--tx);font-size:10px;font-weight:800;cursor:pointer">Built-in</button>` : (window._activeColItem ? `★ ${esc(window._activeColItem.name)} <button type="button" onclick="event.stopPropagation();window._activeColItem=null;go()" style="margin-left:6px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd-hi);background:var(--bg2);color:var(--tx);font-size:10px;font-weight:800;cursor:pointer">Original</button>` : `${esc(curTpl.n)} <span class="ps-cnt">${curPos + 1}/${list.length} · ${layLabel(curTpl.lay)}</span>`)}</div>
         <button type="button" id="psFavBtn" class="ps-fav ${isFavTpl(S.tpl) ? "on" : ""}" aria-label="Favorite template" onclick="toggleFavTpl(S.tpl)">${I.star}</button>
       </div>
       <div class="poster-wrap" id="posterStage" style="border-radius:16px">
@@ -9422,10 +9422,12 @@ function sl(l, k, mn, mx, st) {
   return `<label class="flab">${l}: <span class="mono" id="v_${k}">${S.cal[k]}</span></label><input type="range" min="${mn}" max="${mx}" step="${st}" value="${S.cal[k]}" oninput="S.cal['${k}']=+this.value;document.getElementById('v_${k}').textContent=this.value;save();draw()">`;
 }
 function buildColsFromMeta(meta) {
+  const hideRank = !!(meta && meta.hideRank);
   const mk = (x0, x1, kind, align) => ({
     x0: +x0.toFixed(1), x1: +x1.toFixed(1),
     kind, color: "auto", size: 100, align: align || "center",
-    numFmt: kind === "rank" ? "01" : "1", zeroEmpty: false, nx: 0, ny: 0, hide: false
+    numFmt: kind === "rank" ? "01" : "1", zeroEmpty: false, nx: 0, ny: 0,
+    hide: kind === "rank" ? hideRank : false
   });
   if (meta && Array.isArray(meta.rawCols) && meta.rawCols.length >= 5) {
     return meta.rawCols.map(c => mk(c.x0, c.x1, c.kind, c.kind === "team" ? "left" : "center"));
@@ -9443,9 +9445,28 @@ function buildColsFromMeta(meta) {
 }
 function ensureUploadCols() {
   if (!S.cal || typeof S.cal !== "object") S.cal = Object.assign({}, CAL0);
+  // Auto-upgrade legacy saved calibrations (< v3) so existing uploaded posters get Podium + Smart Ink + Auto-Hide Rank automatically
+  if (UT && (!S.cal.v || S.cal.v < 3)) {
+    const meta = analyzeUploadedPoster(UT);
+    window._utMeta = meta;
+    S.cal = Object.assign({}, CAL0, {
+      v: 3,
+      rows: meta.rows || S.cal.rows || 12,
+      top: meta.top, bot: meta.bot, fs: meta.fs,
+      box: Object.assign({}, meta.box),
+      cols: buildColsFromMeta(meta),
+      layout: meta.layout || "flat",
+      startRank: meta.startRank || (meta.layout === "podium" ? 4 : 1),
+      podiumCards: meta.layout === "podium",
+      ink: "auto", font: "auto", plate: "auto", slant: meta.slant || 0, bold: true, sink: true
+    });
+    try { save(); } catch (e) {}
+    return S.cal;
+  }
   if (!S.cal.box) S.cal.box = { t: S.cal.top || 30, b: S.cal.bot || 86, l: 4, r: 96 };
   if (!["flat", "podium", "split"].includes(S.cal.layout)) S.cal.layout = "flat";
   if (typeof S.cal.startRank !== "number" || S.cal.startRank < 1) S.cal.startRank = S.cal.layout === "podium" ? 4 : 1;
+  if (S.cal.podiumCards === undefined) S.cal.podiumCards = S.cal.layout === "podium";
   if (!Array.isArray(S.cal.cols) || !S.cal.cols.length) {
     const meta = window._utMeta || (UT ? analyzeUploadedPoster(UT) : null);
     S.cal.cols = buildColsFromMeta(meta);
@@ -9494,14 +9515,27 @@ function analyzeUploadedPoster(img) {
     const bgR = med(bgRs), bgG = med(bgGs), bgB = med(bgBs);
     const avgL = cnt ? sumL / cnt : 60;
     res.avgLuma = avgL;
-    // Harmonize ink tones subtly to the poster's own palette so text sinks naturally into the artwork
-    const dR = Math.min(34, Math.round(bgR * 0.45 + 14));
-    const dG = Math.min(34, Math.round(bgG * 0.45 + 14));
-    const dB = Math.min(38, Math.round(bgB * 0.45 + 16));
+    // Extract dominant saturated poster accent so dark/light inks harmonize with the poster's own color palette
+    let accR = 0, accG = 0, accB = 0, accCnt = 0;
+    for (let y = Math.floor(sh * 0.12); y < Math.floor(sh * 0.88); y += 4) {
+      for (let x = 8; x < sw - 8; x += 6) {
+        const [r, g, b] = pxAt(x, y);
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+        const sat = mx > 0 ? (mx - mn) / mx : 0;
+        if (sat > 0.42 && mx > 65) { accR += r; accG += g; accB += b; accCnt++; }
+      }
+    }
+    const aR = accCnt ? Math.round(accR / accCnt) : bgR;
+    const aG = accCnt ? Math.round(accG / accCnt) : bgG;
+    const aB = accCnt ? Math.round(accB / accCnt) : bgB;
+    res.accentRgb = [aR, aG, aB];
+    const dR = Math.max(8, Math.min(42, Math.round(aR * 0.22 + bgR * 0.25 + 6)));
+    const dG = Math.max(8, Math.min(42, Math.round(aG * 0.22 + bgG * 0.25 + 6)));
+    const dB = Math.max(12, Math.min(54, Math.round(aB * 0.24 + bgB * 0.25 + 8)));
     res.inkDark = `rgb(${dR},${dG},${dB})`;
-    const lR = Math.max(238, Math.min(252, Math.round(244 + (bgR - 40) * 0.04)));
-    const lG = Math.max(238, Math.min(252, Math.round(244 + (bgG - 40) * 0.04)));
-    const lB = Math.max(240, Math.min(254, Math.round(246 + (bgB - 40) * 0.04)));
+    const lR = Math.max(242, Math.min(255, Math.round(248 + (aR - 128) * 0.05)));
+    const lG = Math.max(242, Math.min(255, Math.round(248 + (aG - 128) * 0.05)));
+    const lB = Math.max(244, Math.min(255, Math.round(250 + (aB - 128) * 0.05)));
     res.inkLight = `rgb(${lR},${lG},${lB})`;
     if (avgL > 170) res.font = "Outfit";
     else if (warm > cool * 1.35) res.font = "Oswald";
@@ -9594,9 +9628,23 @@ function analyzeUploadedPoster(img) {
       if (res.box.t >= 44 && res.rows >= 6 && res.rows <= 10) {
         res.layout = "podium";
         res.startRank = 4;
+        res.hideRank = true;
       } else {
         res.layout = "flat";
         res.startRank = 1;
+        // Detect if the left rank column already has pre-printed rank digits (high stroke variance)
+        let rEdges = 0, rPts = 0;
+        const rx0 = Math.floor(sw * 0.06), rx1 = Math.floor(sw * 0.16);
+        for (const bnd of bands) {
+          let prev = -1;
+          for (let x = rx0; x < rx1; x++) {
+            const [rr0, gg0, bb0] = pxAt(x, bnd.yc);
+            const lv = lumaOf(rr0, gg0, bb0);
+            if (prev >= 0 && Math.abs(lv - prev) > 28) rEdges++;
+            prev = lv; rPts++;
+          }
+        }
+        res.hideRank = rPts > 0 && (rEdges / rPts) > 0.11;
       }
       const medH = med(bands.map(b => b.h));
       res.fs = +(Math.max(1.9, Math.min(3.8, (medH / sh) * (img.height / img.width) * 52))).toFixed(2);
@@ -9763,24 +9811,51 @@ function closeUploadMapper(saveChanges) {
 function umSetFormat(fmt) {
   const cal = ensureUploadCols();
   umPushHist();
+  cal.v = 3;
   cal.layout = fmt;
   if (fmt === "podium") {
     cal.startRank = 4;
     cal.rows = 9;
+    cal.podiumCards = true;
     cal.box.t = 50; cal.top = 50;
     if (cal.box.b < 84) { cal.box.b = 90; cal.bot = 90; }
     if (cal.cols && cal.cols.length === 7) umApplyPreset(6);
-    uiToast("Podium mode: Top 3 skipped · #4–12 snapped below");
+    const rCol = (cal.cols || []).find(c => c.kind === "rank");
+    if (rCol) rCol.hide = true;
+    uiToast("Podium mode: Top 3 cards filled · #4–12 snapped below");
   } else if (fmt === "split") {
     cal.startRank = 1;
+    cal.podiumCards = false;
     cal.rows = Math.max(6, cal.rows || 12);
     uiToast("Split 2-Column mode active");
   } else {
     cal.startRank = 1;
+    cal.podiumCards = false;
     cal.rows = Math.max(4, Math.min(25, S.teams.length || 12));
     if (cal.box.t > 44) { cal.box.t = 28; cal.top = 28; }
+    const rCol = (cal.cols || []).find(c => c.kind === "rank");
+    if (rCol) rCol.hide = false;
     uiToast("Flat Table mode (#1–" + cal.rows + ")");
   }
+  save(); renderUploadMapper();
+}
+function umToggleHideRank() {
+  const cal = ensureUploadCols();
+  umPushHist();
+  cal.v = 3;
+  const rCol = (cal.cols || []).find(c => c.kind === "rank");
+  if (rCol) {
+    rCol.hide = !rCol.hide;
+    uiToast(rCol.hide ? "Rank # hidden (using poster's pre-printed numbers)" : "Rank # shown");
+  }
+  save(); renderUploadMapper();
+}
+function umTogglePodiumCards() {
+  const cal = ensureUploadCols();
+  umPushHist();
+  cal.v = 3;
+  cal.podiumCards = !cal.podiumCards;
+  uiToast(cal.podiumCards ? "Top 3 Podium cards enabled" : "Top 3 Podium cards hidden");
   save(); renderUploadMapper();
 }
 function umStepStartRank(d) {
@@ -9863,6 +9938,10 @@ function renderUploadMapper() {
           <button type="button" class="um-chip ${cal.layout === "flat" ? "on" : ""}" onclick="umSetFormat('flat')">Flat Table (#1–12)</button>
           <button type="button" class="um-chip ${cal.layout === "podium" ? "on" : ""}" onclick="umSetFormat('podium')">Podium + #4–12</button>
           <button type="button" class="um-chip ${cal.layout === "split" ? "on" : ""}" onclick="umSetFormat('split')">Split 2-Col</button>
+        </div>
+        <div class="um-chips" style="margin-top:7px">
+          <button type="button" class="um-chip ${((cols.find(c => c.kind === "rank") || {}).hide) ? "on" : ""}" onclick="umToggleHideRank()">Hide # (Pre-printed)</button>
+          ${cal.layout === "podium" ? `<button type="button" class="um-chip ${cal.podiumCards !== false ? "on" : ""}" onclick="umTogglePodiumCards()">Fill 1st–3rd Cards</button>` : ""}
         </div>
         <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)">
           <div><div style="font-size:12.5px;font-weight:800">Start Rank</div><div style="font-size:10.5px;color:var(--mu)">Use #4 if your poster already has Top 3 boxes</div></div>
@@ -10112,12 +10191,14 @@ function umAutoFix() {
   const meta = analyzeUploadedPoster(UT);
   window._utMeta = meta;
   S.cal = Object.assign({}, CAL0, {
+    v: 3,
     rows: meta.rows || Math.max(4, Math.min(25, S.teams.length || 12)),
     top: meta.top, bot: meta.bot, fs: meta.fs,
     box: Object.assign({}, meta.box),
     cols: buildColsFromMeta(meta),
     layout: meta.layout || "flat",
     startRank: meta.startRank || (meta.layout === "podium" ? 4 : 1),
+    podiumCards: meta.layout === "podium",
     ink: "auto", font: "auto", plate: "auto", slant: meta.slant || 0, bold: true, sink: true
   });
   save(); renderUploadMapper();
@@ -12013,29 +12094,51 @@ function tplL(x, W, H, sampleRows) {
     } catch (e) {}
   }
   const sinkOn = (c.sink ?? true) && plateMode === "none";
+  const sampleLumaAt = (xPct, yPct) => {
+    if (!pix) return meta.avgLuma || 60;
+    const sx = Math.max(1, Math.min(sw - 2, Math.round(xPct / 100 * sw)));
+    const sy = Math.max(1, Math.min(sh - 2, Math.round(yPct / 100 * sh)));
+    const idx = (sy * sw + sx) * 4;
+    return 0.299 * pix[idx] + 0.587 * pix[idx + 1] + 0.114 * pix[idx + 2];
+  };
   const autoColInk = (col) => {
-    const dk = meta.inkDark || "#18181c";
-    const lt = meta.inkLight || "#f6f6fa";
+    const dk = meta.inkDark || "#121826";
+    const lt = meta.inkLight || "#f8faff";
     if (col.color && col.color !== "auto") {
       const darkHex = col.color.toLowerCase() === "#111827" || col.color.toLowerCase() === "#000000";
-      return { fill: col.color, sh: darkHex ? "" : "rgba(0,0,0,0.34)", mult: sinkOn && darkHex, isLightBg: darkHex };
+      return { fill: col.color, stroke: "", sh: darkHex ? "" : "rgba(0,0,0,0.38)", mult: sinkOn && darkHex, isLightBg: darkHex, gradNudge: 0 };
     }
-    if (plateMode === "dark") return { fill: lt, sh: "rgba(0,0,0,0.36)", mult: false, isLightBg: false };
-    if (plateMode === "light") return { fill: dk, sh: "", mult: false, isLightBg: true };
-    if (!pix) return meta.avgLuma > 140 ? { fill: dk, sh: "", mult: sinkOn, isLightBg: true } : { fill: lt, sh: "rgba(0,0,0,0.34)", mult: false, isLightBg: false };
-    const xcPct = (col.x0 + col.x1) / 2;
-    const sx = Math.max(1, Math.min(sw - 2, Math.round(xcPct / 100 * sw)));
-    const lums = [];
+    if (plateMode === "dark") return { fill: lt, stroke: "", sh: "rgba(0,0,0,0.36)", mult: false, isLightBg: false, gradNudge: 0 };
+    if (plateMode === "light") return { fill: dk, stroke: "", sh: "", mult: false, isLightBg: true, gradNudge: 0 };
+    if (!pix) return meta.avgLuma > 140 ? { fill: dk, stroke: "", sh: "", mult: sinkOn, isLightBg: true, gradNudge: 0 } : { fill: lt, stroke: "", sh: "rgba(0,0,0,0.34)", mult: false, isLightBg: false, gradNudge: 0 };
+
+    const fracs = [0.14, 0.28, 0.50, 0.74, 0.88];
+    const startLums = [], midLums = [], allLums = [];
     for (let i = 0; i < rows; i++) {
-      const sy = Math.max(1, Math.min(sh - 2, Math.round((topY + rowH * (i + 0.5)) / H * sh)));
-      const idx = (sy * sw + sx) * 4;
-      lums.push(0.299 * pix[idx] + 0.587 * pix[idx + 1] + 0.114 * pix[idx + 2]);
+      const yPct = (topY + rowH * (i + 0.5)) / H * 100;
+      for (let fi = 0; fi < fracs.length; fi++) {
+        const xp = col.x0 + (col.x1 - col.x0) * fracs[fi];
+        const lv = sampleLumaAt(xp, yPct);
+        allLums.push(lv);
+        if (fi <= 1) startLums.push(lv);
+        if (fi === 2) midLums.push(lv);
+      }
     }
-    lums.sort((a, b2) => a - b2);
-    const medL = lums[Math.floor(lums.length / 2)] ?? 60;
-    return medL >= 138
-      ? { fill: dk, sh: "", mult: sinkOn, isLightBg: true }
-      : { fill: lt, sh: "rgba(0,0,0,0.32)", mult: false, isLightBg: false };
+    const medOf = arr => { const a = arr.slice().sort((u, v) => u - v); return a[Math.floor(a.length / 2)] ?? 60; };
+    const medL = medOf(midLums);
+    const startL = medOf(startLums);
+    const sortedAll = allLums.slice().sort((u, v) => u - v);
+    const spread = (sortedAll[Math.floor(sortedAll.length * 0.88)] ?? 60) - (sortedAll[Math.floor(sortedAll.length * 0.12)] ?? 60);
+
+    // Detect gradient bar (e.g. white-to-blue team bar): keep crisp white ink with tight poster-tinted edge stroke + slight right nudge past white fade
+    const isGradBar = (startL >= 148 && medL < 145) || (spread >= 62 && medL < 155);
+    if (isGradBar) {
+      return { fill: lt, stroke: dk, sh: "rgba(0,0,0,0.42)", mult: false, isLightBg: false, gradNudge: (col.kind === "team" && startL >= 155) ? 0.08 : 0 };
+    }
+    if (medL >= 140 && startL >= 132) {
+      return { fill: dk, stroke: "", sh: "", mult: sinkOn, isLightBg: true, gradNudge: 0 };
+    }
+    return { fill: lt, stroke: "", sh: "rgba(0,0,0,0.38)", mult: false, isLightBg: false, gradNudge: 0 };
   };
 
   const cols = c.cols || [];
@@ -12097,6 +12200,7 @@ function tplL(x, W, H, sampleRows) {
       while (x.measureText(txt).width > maxW && fs > 9) { fs -= 0.7; x.font = `${wt} ${fs}px ${upFam}`; }
 
       const ink = colInks[ci];
+      if (al === "left" && ink.gradNudge) px += cw * ink.gradNudge;
       const slantRad = -((c.slant || 0) * Math.PI / 180);
       x.save();
       x.translate(px, py);
@@ -12105,16 +12209,22 @@ function tplL(x, W, H, sampleRows) {
       x.textAlign = al;
       x.textBaseline = "middle";
       if (ink.mult) {
-        // Multiply blend sinks dark ink directly into the uploaded poster's paper/gradient grain
+        // Multiply blend sinks dark poster-harmonized ink directly into the uploaded poster's paper/bar grain
         x.globalCompositeOperation = "multiply";
-        x.globalAlpha = 0.90;
+        x.globalAlpha = 0.92;
         x.fillStyle = ink.fill;
         x.fillText(txt, 0, 0);
       } else {
-        x.globalAlpha = sinkOn ? 0.93 : 1;
+        x.globalAlpha = sinkOn ? 0.96 : 1;
+        if (ink.stroke) {
+          x.lineJoin = "round";
+          x.lineWidth = Math.max(2.2, fs * 0.15);
+          x.strokeStyle = ink.stroke;
+          x.strokeText(txt, 0, 0);
+        }
         if (ink.sh) {
           x.shadowColor = ink.sh;
-          x.shadowBlur = sinkOn ? 1.4 : Math.max(2, fs * 0.12);
+          x.shadowBlur = ink.stroke ? 2.2 : (sinkOn ? 1.8 : Math.max(2, fs * 0.12));
           x.shadowOffsetY = 1;
         }
         x.fillStyle = ink.fill;
@@ -12123,6 +12233,58 @@ function tplL(x, W, H, sampleRows) {
       x.restore();
     });
   });
+
+  // Auto-fill Top 3 Podium Cards (1st, 2nd, 3rd) above the table when in Podium mode
+  if (c.layout === "podium" && c.podiumCards !== false && d.length >= 1) {
+    const tAnchor = b.t || 50;
+    const scaleY = tAnchor / 50;
+    const podSpecs = [
+      { idx: 0, nx: 58, ny: 34.8 * scaleY, nw: 31, sy: 40.3 * scaleY, sx0: 55.8, sx1: 89.2 },
+      { idx: 1, nx: 25.5, ny: 44.5 * scaleY, nw: 22, sy: 48.6 * scaleY, sx0: 24.5, sx1: 47.6 },
+      { idx: 2, nx: 66.5, ny: 44.5 * scaleY, nw: 22, sy: 48.6 * scaleY, sx0: 65.5, sx1: 88.6 }
+    ];
+    const drawPodTxt = (txt, xp, yp, maxWPct, fsPx, align, wtVal) => {
+      if (!txt) return;
+      const luma = sampleLumaAt(xp, yp);
+      const isLt = luma >= 138;
+      let fsUse = fsPx;
+      const maxW = Math.max(18, maxWPct * W / 100);
+      x.font = `${wtVal} ${fsUse}px ${upFam}`;
+      while (x.measureText(txt).width > maxW && fsUse > 8) { fsUse -= 0.6; x.font = `${wtVal} ${fsUse}px ${upFam}`; }
+      x.save();
+      x.translate(xp * W / 100, yp * H / 100);
+      x.font = `${wtVal} ${fsUse}px ${upFam}`;
+      x.textAlign = align;
+      x.textBaseline = "middle";
+      if (isLt) {
+        if (sinkOn) x.globalCompositeOperation = "multiply";
+        x.globalAlpha = 0.93;
+        x.fillStyle = meta.inkDark || "#121826";
+      } else {
+        x.globalAlpha = 0.97;
+        x.lineJoin = "round";
+        x.lineWidth = Math.max(1.8, fsUse * 0.14);
+        x.strokeStyle = meta.inkDark || "#0b1222";
+        x.strokeText(txt, 0, 0);
+        x.fillStyle = meta.inkLight || "#f8faff";
+      }
+      x.fillText(txt, 0, 0);
+      x.restore();
+    };
+    podSpecs.forEach(p => {
+      const tm = d[p.idx];
+      if (!tm) return;
+      const nmFs = Math.max(11, baseFs * (p.idx === 0 ? 1.05 : 0.82));
+      drawPodTxt(String(tm.name || "").toUpperCase(), p.nx + p.nw * 0.5, p.ny, p.nw, nmFs, "center", 900);
+      const vals = [tm.b, tm.pp, tm.k, tm.tot].map(v => String(v ?? 0));
+      const span = p.sx1 - p.sx0;
+      const stFs = Math.max(10, baseFs * (p.idx === 0 ? 0.92 : 0.78));
+      vals.forEach((val, vi) => {
+        const vx = p.sx0 + span * ((vi + 0.5) / 4);
+        drawPodTxt(val, vx, p.sy, span / 4.2, stFs, "center", vi === 3 ? 900 : 800);
+      });
+    });
+  }
 
   // Apply org logo safely if uploaded (skip during mapper overlay so user focuses on table)
   if (!sampleRows) logoL(x, 36, 26, Math.round(W * 0.14), Math.round(H * 0.085));
