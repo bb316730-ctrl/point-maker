@@ -1386,7 +1386,7 @@ html[data-pal="obsidian"] .chn { font-weight: 700; }
 }
 .poster-wrap.sw-l img { transform: translateX(-18px) scale(0.985); opacity: 0.72; }
 .poster-wrap.sw-r img { transform: translateX(18px) scale(0.985); opacity: 0.72; }
-.poster-stage-outer {
+.poster-stage-outer { margin-bottom: 14px; 
   margin: 0 -4px 12px;
   transition: padding 0.18s var(--ease);
 }
@@ -4027,6 +4027,7 @@ body:has(.modal-bg, #peSheet.open, .pro-ed-sheet.open, #pointrIntro:not(.out)) #
   height: 17px;
 }
 
+
 </style>
 </head>
 <body>
@@ -4272,6 +4273,7 @@ function setPal(k) {
   const m = document.querySelector('meta[name="theme-color"]');
   if (m) m.content = pal[4];
   go();
+  try { if (typeof trackEv === "function") trackEv("pal_" + pal[0], pal[1]); } catch (e) {}
   uiToast(wasLight ? ("Switched to Dark Mode · " + pal[1]) : ("Theme switched to " + pal[1]));
 }
 (function initPalAndFx() {
@@ -4281,7 +4283,7 @@ function setPal(k) {
   const pal = PALS.find(p => p[0] === valid);
   const m = document.querySelector('meta[name="theme-color"]');
   if (m && pal) m.content = pal[4];
-
+  try { setTimeout(() => { if (typeof trackEv === 'function') trackEv('visit', (S && S.game) || 'ff'); }, 600); } catch (e) {}
   let fx = LS("pm_fx");
   if (!fx && ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4))) fx = "off";
   if (fx === "off") document.documentElement.classList.add("calm");
@@ -5266,7 +5268,13 @@ const TPL = [
   {n:"Desert Vanguard Elite",  g:"bgmi", pro:true, lay:"arena",     a:"#120c07", b:"#78350f", c:"#f59e0b", r:"#fef3c7", t:"#fff", fx:"rays",    ch:"pro_bg_desert"},
   {n:"Phantom Sniper Night",   g:"bgmi", pro:true, lay:"solo",      a:"#06090f", b:"#1e3a8a", c:"#93c5fd", r:"#dbeafe", t:"#fff", fx:"grid",    ch:"pro_bg_sniper"},
   {n:"Emerald Scout Series",   g:"bgmi", pro:true, lay:"editorial", a:"#04100b", b:"#065f46", c:"#34d399", r:"#d1fae5", t:"#fff", fx:"stripes", ch:"pro_bg_scout"},
-  {n:"Gold Commander Cup",     g:"bgmi", pro:true, lay:"prism",     a:"#0a0907", b:"#854d0e", c:"#eab308", r:"#fef9c3", t:"#fff", fx:"lights",  ch:"pro_bg_captain"}
+  {n:"Gold Commander Cup",     g:"bgmi", pro:true, lay:"prism",     a:"#0a0907", b:"#854d0e", c:"#eab308", r:"#fef9c3", t:"#fff", fx:"lights",  ch:"pro_bg_captain"},
+  {n:"Ice Frost Arena",        g:"ff",   pro:true, lay:"prism",     a:"#051320", b:"#0369a1", c:"#7dd3fc", r:"#f0f9ff", t:"#fff", fx:"snow",    ch:"pro_ff_arctic"},
+  {n:"Emerald Trophy Stage",   g:"ff",   pro:true, lay:"arena",     a:"#03120b", b:"#047857", c:"#34d399", r:"#ecfdf5", t:"#fff", fx:"rays",    ch:"pro_ff_gold"},
+  {n:"Obsidian Gold MVP",      g:"ff",   pro:true, lay:"editorial", a:"#070706", b:"#92400e", c:"#facc15", r:"#fefce8", t:"#fff", fx:"embers",  ch:"pro_ff_gold"},
+  {n:"Glacier Frost LAN",      g:"bgmi", pro:true, lay:"prism",     a:"#061422", b:"#0284c7", c:"#bae6fd", r:"#f0f9ff", t:"#fff", fx:"snow",    ch:"pro_bg_sniper"},
+  {n:"Emerald Vault Pro",      g:"bgmi", pro:true, lay:"arena",     a:"#03130c", b:"#065f46", c:"#10b981", r:"#d1fae5", t:"#fff", fx:"rays",    ch:"pro_bg_scout"},
+  {n:"Solar Monarch Gold",     g:"bgmi", pro:true, lay:"editorial", a:"#080705", b:"#a16207", c:"#facc15", r:"#fef9c3", t:"#fff", fx:"lights",  ch:"pro_bg_captain"}
 ];
 
 function isProTpl(tp) {
@@ -5312,6 +5320,7 @@ function setGameVer(g) {
 }
 function setProGame(g) {
   S.proGame = g === "bgmi" ? "bgmi" : "ff";
+  try { if (typeof trackEv === "function") { trackEv("pro_open", S.proGame); trackEv("pro_" + S.proGame); } } catch (e) {}
   S.poTab = "pro";
   S.tm = "b";
   const list = gameTpls();
@@ -5825,6 +5834,26 @@ function googleAccountCard() {
     <div class="hint" style="margin-top:0">Sign in with Google to link your esports organizer profile, saved templates, and tournament backups.</div>
     <button type="button" class="g-btn" onclick="openGoogleModal()">${I.google} Continue with Google</button>
   </div>`;
+}
+
+
+/* =========================================================
+   LIGHTWEIGHT ANONYMOUS DAILY TELEMETRY (NO ADMIN UI)
+   ========================================================= */
+function _pmDayKey(d) {
+  const dt = d || new Date();
+  return dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
+}
+function trackEv(name) {
+  if (!name || typeof name !== "string") return;
+  try {
+    if (typeof _fbDb !== "undefined" && _fbDb && typeof firebase !== "undefined" && firebase.firestore && firebase.firestore.FieldValue) {
+      const safeKey = name.replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 32);
+      const patch = { updatedAt: Date.now() };
+      patch[safeKey] = firebase.firestore.FieldValue.increment(1);
+      _fbDb.collection("analytics").doc("daily").collection("days").doc(_pmDayKey()).set(patch, { merge: true }).catch(() => {});
+    }
+  } catch (e) {}
 }
 
 function settingsUI() {
@@ -7641,6 +7670,21 @@ function mapAll(lobbySlots) {
   RV.forEach(r => { if (r.ti >= 0 && isLeftOrAbsent(r.ti) && r.flag) r.ti = -1; });
 
   const used = new Set(RV.filter(r => r.ti >= 0).map(r => r.ti + 1)), C = [];
+  // First pass: match AI-returned team name (r.tag) cleanly against S.teams
+  RV.forEach((r, ri) => {
+    if (r.ti >= 0 || !r.tag) return;
+    let bestTi = -1, bestSc = 0;
+    S.teams.forEach((t, ti) => {
+      if (used.has(ti + 1) || isLeftOrAbsent(ti)) return;
+      const sc = sim(r.tag, t);
+      if (sc > bestSc) { bestSc = sc; bestTi = ti; }
+    });
+    if (bestTi >= 0 && bestSc >= 0.72) {
+      r.ti = bestTi;
+      r.info = `Matched ${S.teams[bestTi]}`;
+      used.add(bestTi + 1);
+    }
+  });
   RV.forEach((r, ri) => {
     if (r.ti >= 0) return;
     Object.entries(LBM).forEach(([sl, pl]) => {
@@ -7769,8 +7813,13 @@ async function readSS() {
       return (out && out.rows && out.rows.length) ? out : null;
     };
 
+    try { if (typeof trackEv === "function") trackEv("scan"); } catch (_) {}
     let out = !isBgmi ? await tryOnDevice() : null;
-    if (out) {
+    // Check if on-device scan missed too many teams (partial/cropped lobby or end SS)
+    const onDevDoubt = out ? out.rows.filter(r => !r.slot || r.doubt).length : 0;
+    const onDevWeak = !out || out.rows.length < Math.min(3, S.teams.length) || (out.rows.length >= 4 && onDevDoubt >= Math.ceil(out.rows.length * 0.45));
+
+    if (out && !onDevWeak) {
       usedOnDevice = true;
       nameSheet = out.nameSheet || null;
       lobbySlots = out.lobbySlots || [];
@@ -7782,27 +7831,53 @@ async function readSS() {
         return { place: r.place, pk, players: ros.length ? ros.join(", ") : (r.slot ? "Slot " + r.slot : "Unmatched"), pn: ros.slice(), tag: "", flag: r.doubt, kills: sumA(pk), ti };
       });
     } else {
-      // Cloud AI Worker for BGMI or Free Fire fallback (cropped/non-standard screens)
-      scanStep(2, isBgmi ? "Reading BGMI scoreboard with AI..." : "Switching to Smart AI fallback...", 55);
-      const aiRows = await aiWorkerScan(fs);
-      if (!aiRows || !aiRows.length) {
-        throw new Error("Could not detect scoreboard rows. Make sure the full result table is clearly visible, or use Manual scoring.");
+      // Cloud AI Worker for BGMI or Free Fire fallback (handles lobby SS + full/single-squad end SS)
+      scanStep(2, isBgmi ? "Reading BGMI screenshots with AI..." : (out ? "Recovering missed teams with Smart AI..." : "Reading Lobby & End SS with Smart AI..."), 55);
+      const aiRes = await aiWorkerScan(fs, lf);
+      const aiRows = Array.isArray(aiRes) ? aiRes : (aiRes && Array.isArray(aiRes.rows) ? aiRes.rows : []);
+      if (aiRes && aiRes.lobbyMap && typeof aiRes.lobbyMap === "object") {
+        Object.entries(aiRes.lobbyMap).forEach(([sl, pls]) => {
+          const sNum = +sl;
+          if (sNum >= 1 && Array.isArray(pls) && pls.length) {
+            LBM[sNum] = pls;
+            if (!lobbySlots.includes(sNum)) lobbySlots.push(sNum);
+          }
+        });
       }
-      RV = aiRows.map(r => {
-        const pk = (Array.isArray(r.pk) ? r.pk : [r.kills || 0]).map(v => Math.max(0, +v || 0)).slice(0, 4);
-        while (pk.length < 4) pk.push(0);
-        const pn = Array.isArray(r.players) ? r.players.map(s => String(s || "").trim()).filter(Boolean).slice(0, 4) : [];
-        return {
-          place: Math.max(1, +r.place || 1),
-          pk,
-          players: pn.length ? pn.join(", ") : (r.team || "Unmatched"),
-          pn,
-          tag: r.team || "",
-          flag: 0,
-          kills: sumA(pk),
-          ti: -1
-        };
-      });
+      if (!aiRows || !aiRows.length) {
+        if (out && out.rows && out.rows.length) {
+          usedOnDevice = true;
+          nameSheet = out.nameSheet || null;
+          lobbySlots = out.lobbySlots || [];
+          RV = out.rows.map(r => {
+            const pk = r.kills.slice(0, 4);
+            while (pk.length < 4) pk.push(0);
+            const ti = r.slot && r.slot <= S.teams.length ? r.slot - 1 : -1;
+            const ros = (ti >= 0 && S.ro && S.ro[S.teams[ti]]) || [];
+            return { place: r.place, pk, players: ros.length ? ros.join(", ") : (r.slot ? "Slot " + r.slot : "Unmatched"), pn: ros.slice(), tag: "", flag: r.doubt, kills: sumA(pk), ti };
+          });
+        } else {
+          throw new Error("Could not detect scoreboard rows. Make sure the lobby or result table is clearly visible, or use Manual scoring.");
+        }
+      } else {
+        RV = aiRows.map(r => {
+          const pk = (Array.isArray(r.pk) ? r.pk : [r.kills || 0]).map(v => Math.max(0, +v || 0)).slice(0, 4);
+          while (pk.length < 4) pk.push(0);
+          const pn = Array.isArray(r.players) ? r.players.map(s => String(s || "").trim()).filter(Boolean).slice(0, 4) : [];
+          const slotNum = (+r.slot || 0);
+          const directTi = (slotNum >= 1 && slotNum <= S.teams.length) ? (slotNum - 1) : -1;
+          return {
+            place: Math.max(1, +r.place || 1),
+            pk,
+            players: pn.length ? pn.join(", ") : (r.team || (slotNum ? "Slot " + slotNum : "Unmatched")),
+            pn,
+            tag: String(r.team || "").trim(),
+            flag: 0,
+            kills: sumA(pk),
+            ti: directTi
+          };
+        });
+      }
     }
 
     window.__lastLobbySlots = lobbySlots;
@@ -7821,21 +7896,28 @@ async function readSS() {
       RV.forEach(r => { if (r.ti >= 0) { teamMapByPlace[r.place] = r.ti; killsByPlace[r.place] = r.pk; } });
       ocrPlayerNamesOnDevice(nameSheet, matchIdx, teamMapByPlace, killsByPlace);
     } else if (!usedOnDevice && RV.length) {
-      // Save AI-extracted player names & kills directly into MVP tracker
+      // Save AI-extracted player names & kills directly into MVP tracker as Array (matches plAll format)
       try {
         if (!S.pm) S.pm = {};
-        if (!S.pm[matchIdx]) S.pm[matchIdx] = {};
+        const pmRows = [];
         RV.forEach(r => {
           if (r.ti < 0 || !r.pn || !r.pn.length) return;
           const tn = S.teams[r.ti];
           if (!tn) return;
           r.pn.forEach((nm, pi) => {
             if (!nm) return;
-            const k = +r.pk[pi] || 0;
-            S.pm[matchIdx][nm] = { t: tn, k };
+            pmRows.push({ n: nm, t: tn, k: +r.pk[pi] || 0 });
           });
+          if (r.pn.length >= 2) {
+            S.ro = S.ro || {};
+            if (!Array.isArray(S.ro[tn]) || S.ro[tn].length < 2) S.ro[tn] = r.pn.slice(0, 4);
+          }
         });
-        save();
+        if (pmRows.length) {
+          S.pm[matchIdx] = pmRows;
+          lobStore();
+          save();
+        }
       } catch (e) {}
     }
   } catch (e) {
@@ -7861,7 +7943,7 @@ async function fileToResizedB64(file, maxSide) {
         c.width = Math.max(1, Math.round(im.width * sc));
         c.height = Math.max(1, Math.round(im.height * sc));
         c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
-        const url = c.toDataURL("image/jpeg", 0.82);
+        const url = c.toDataURL("image/jpeg", 0.88);
         resolve(url.split(",")[1] || "");
       };
       im.src = rdr.result;
@@ -7869,58 +7951,96 @@ async function fileToResizedB64(file, maxSide) {
     rdr.readAsDataURL(file);
   });
 }
-async function aiWorkerScan(files) {
-  if (!files || !files.length) return [];
+async function aiWorkerScan(files, lobbyFiles) {
+  const endList = Array.from(files || []).slice(0, 12);
+  const lobList = Array.from(lobbyFiles || []).slice(0, 6);
+  if (!endList.length) return { rows: [], lobbyMap: {} };
   const gameName = S.game === "bgmi" ? "BGMI / PUBG Mobile" : "Free Fire";
-  const teamList = (S.teams || []).map((t, i) => `${i + 1}. ${t}`).join(", ");
-  const prompt = `Read this ${gameName} match result scoreboard screenshot(s). Return ONLY valid JSON: {"rows":[{"place":1,"team":"closest team name or blank","players":["player1","player2","player3","player4"],"pk":[3,2,1,0],"kills":6}]}. Known teams: ${teamList}. Extract every visible placement row accurately, with individual player kills in pk and total kills in kills.`;
-  const parts = [{ text: prompt }];
-  for (let i = 0; i < Math.min(files.length, 4); i++) {
-    const b64 = await fileToResizedB64(files[i], 1280);
-    if (b64) parts.push({ inline_data: { mime_type: "image/jpeg", data: b64 } });
-  }
-  const body = JSON.stringify({
-    contents: [{ parts }],
-    generationConfig: { responseMimeType: "application/json" }
-  });
-  let res;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const tid = ctrl ? setTimeout(() => ctrl.abort(), 18000) : 0;
-    try {
-      res = await fetch(POINTR_AI_WORKER + "?model=gemini-2.5-flash-lite", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body,
-        signal: ctrl ? ctrl.signal : undefined
-      });
-    } catch (fe) {
-      if (tid) clearTimeout(tid);
-      if (fe && fe.name === "AbortError") {
-        if (attempt === 1) throw new Error("Scan timed out on slow network. Please try again.");
-        continue;
-      }
-      throw fe;
-    } finally {
-      if (tid) clearTimeout(tid);
+  const teamList = (S.teams || []).map((t, i) => {
+    const ros = (S.ro && Array.isArray(S.ro[t]) && S.ro[t].length) ? ` (${S.ro[t].slice(0, 4).join("/")})` : "";
+    return `Slot ${i + 1}: ${t}${ros}`;
+  }).join("; ");
+
+  const callBatch = async (promptText, batchFiles) => {
+    const parts = [{ text: promptText }];
+    for (let i = 0; i < batchFiles.length; i++) {
+      const b64 = await fileToResizedB64(batchFiles[i], 1600);
+      if (b64) parts.push({ inline_data: { mime_type: "image/jpeg", data: b64 } });
     }
-    if (res.status !== 503) break;
-    await new Promise(r => setTimeout(r, 2000));
+    const body = JSON.stringify({
+      contents: [{ parts }],
+      generationConfig: { responseMimeType: "application/json" }
+    });
+    let res;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const tid = ctrl ? setTimeout(() => ctrl.abort(), 22000) : 0;
+      try {
+        res = await fetch(POINTR_AI_WORKER + "?model=gemini-2.5-flash-lite", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+          signal: ctrl ? ctrl.signal : undefined
+        });
+      } catch (fe) {
+        if (tid) clearTimeout(tid);
+        if (fe && fe.name === "AbortError") {
+          if (attempt === 1) throw new Error("Scan timed out on slow network. Please try again.");
+          continue;
+        }
+        throw fe;
+      } finally {
+        if (tid) clearTimeout(tid);
+      }
+      if (res.status !== 503) break;
+      await new Promise(r => setTimeout(r, 1800));
+    }
+    if (!res || !res.ok) throw new Error("Smart AI is busy right now. Try again in a moment.");
+    const data = await res.json();
+    const txt = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
+      ? data.candidates[0].content.parts.map(p => p.text || "").join("") : "";
+    const clean = txt.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
+    return JSON.parse(clean);
+  };
+
+  // Step A: Read Lobby screenshots first (if provided) so player IGNs map cleanly to slot numbers
+  const lobbyMap = {};
+  if (lobList.length) {
+    try {
+      const lobPrompt = `Read these ${gameName} custom room LOBBY screenshot(s). Extract every visible team slot number (1-25) and the player IGNs seated in that slot. Return ONLY valid JSON: {"slots":[{"slot":1,"players":["IGN1","IGN2","IGN3","IGN4"]}]}. Ignore empty seats.`;
+      for (let i = 0; i < lobList.length; i += 3) {
+        const parsedLob = await callBatch(lobPrompt, lobList.slice(i, i + 3));
+        const slots = Array.isArray(parsedLob && parsedLob.slots) ? parsedLob.slots : [];
+        slots.forEach(s => {
+          const num = +s.slot || 0;
+          const pls = Array.isArray(s.players) ? s.players.map(x => String(x || "").trim()).filter(Boolean).slice(0, 4) : [];
+          if (num >= 1 && pls.length) lobbyMap[num] = pls;
+        });
+      }
+    } catch (e) {}
   }
-  if (!res || !res.ok) throw new Error("Smart AI is busy right now. Try again in a moment.");
-  const data = await res.json();
-  const txt = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
-    ? data.candidates[0].content.parts.map(p => p.text || "").join("") : "";
-  const clean = txt.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
-  const parsed = JSON.parse(clean);
-  const rows = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.rows) ? parsed.rows : []);
-  // Deduplicate by place
+
+  const lobHint = Object.keys(lobbyMap).length
+    ? " Lobby seating detected: " + Object.entries(lobbyMap).map(([sl, pls]) => `Slot ${sl}=[${pls.join(", ")}]`).join("; ") + "."
+    : "";
+
+  // Step B: Process ALL End screenshots in clean batches of 4 (never drop screenshots #5+)
   const byP = {};
-  rows.forEach(r => {
-    const p = +r.place || 0;
-    if (p >= 1 && !byP[p]) byP[p] = r;
-  });
-  return Object.values(byP).sort((a, b) => (+a.place || 0) - (+b.place || 0));
+  for (let i = 0; i < endList.length; i += 4) {
+    const batch = endList.slice(i, i + 4);
+    const prompt = `Read these ${gameName} match-end result screenshot(s). They may be full lobby scoreboards OR individual/cropped squad end screens (e.g. #1/12, #4/12). Return ONLY valid JSON: {"rows":[{"place":1,"slot":0,"team":"exact matched team name from known list or blank","players":["IGN1","IGN2","IGN3","IGN4"],"pk":[3,2,1,0],"kills":6}]}. Known teams & rosters: ${teamList}.${lobHint} Match each squad to its Slot/Team using player IGNs, clan tags, or lobby seating (even with stylized/Unicode fonts). Extract EVERY visible placement row accurately with per-player kills in pk and squad total kills in kills.`;
+    const parsed = await callBatch(prompt, batch);
+    const rows = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.rows) ? parsed.rows : []);
+    rows.forEach(r => {
+      const p = +r.place || 0;
+      if (p >= 1) {
+        if (!byP[p] || ((Array.isArray(r.players) && r.players.length) > (Array.isArray(byP[p].players) ? byP[p].players.length : 0))) {
+          byP[p] = r;
+        }
+      }
+    });
+  }
+  return { rows: Object.values(byP).sort((a, b) => (+a.place || 0) - (+b.place || 0)), lobbyMap };
 }
 
 function humanFix() {
@@ -8105,8 +8225,11 @@ function plAll() {
   src.forEach(L => {
     const pm = L.pm || {};
     (L.matches || []).forEach((mx, mi) => {
-      const savedRows = pm[mi];
-      if (savedRows && savedRows.length) {
+      const rawSaved = pm[mi];
+      const savedRows = Array.isArray(rawSaved)
+        ? rawSaved
+        : (rawSaved && typeof rawSaved === "object" ? Object.entries(rawSaved).map(([n, v]) => ({ n, t: (v && v.t) || "", k: (v && +v.k) || 0, d: (v && +v.d) || 0 })) : []);
+      if (savedRows.length) {
         savedRows.forEach(p => add(p.n, p.t, +p.k || 0, 1, +p.d || 0));
       } else if ((mx.p || []).some(v => +v > 0) || (mx.k || []).some(v => +v > 0)) {
         // Auto-fetch fraggers from match kills if player-level breakdown wasn't scanned
@@ -8128,7 +8251,7 @@ async function renamePlayerIgn(oldName, teamName) {
   const nw = await uiPrompt("Edit Player IGN", oldName, "Player in-game name");
   if (!nw || !nw.trim() || nw.trim() === oldName) return;
   const clean = nw.trim();
-  Object.values(S.pm || {}).forEach(rows => rows.forEach(r => { if (r.n === oldName && r.t === teamName) r.n = clean; }));
+  Object.values(S.pm || {}).forEach(rows => { if (Array.isArray(rows)) rows.forEach(r => { if (r.n === oldName && r.t === teamName) r.n = clean; }); });
   (S.pe || []).forEach(r => { if (r.n === oldName && r.t === teamName) r.n = clean; });
   lobStore(); save(); go();
   uiToast("Renamed to " + clean);
@@ -8475,7 +8598,7 @@ function posterStudioUI() {
     `<div class="pt-rail" style="margin-bottom:10px">${PTS.map(([k, lab]) => `<button type="button" class="pt-card ${t === k ? "on" : ""}" onclick="window._activeColItem=null;S.pt='${k}';save();go()"><span class="pt-ic">${ptIcons[k] || I.poster}</span><span>${lab}</span></button>`).join("")}</div>` +
     `<div id="posterStageOuter" class="poster-stage-outer">
       <div class="ps-bar">
-        <div class="ps-pill" id="psPill">${(up && UT) ? `My Uploaded Poster <button type="button" onclick="event.stopPropagation();S.tm='b';save();go()" style="margin-left:6px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd-hi);background:var(--bg2);color:var(--tx);font-size:10px;font-weight:800;cursor:pointer">Built-in</button>` : (window._activeColItem ? `★ ${esc(window._activeColItem.name)} <button type="button" onclick="event.stopPropagation();window._activeColItem=null;go()" style="margin-left:6px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd-hi);background:var(--bg2);color:var(--tx);font-size:10px;font-weight:800;cursor:pointer">Original</button>` : `${esc(curTpl.n)} <span class="ps-cnt">${curPos + 1}/${list.length} · ${layLabel(curTpl.lay)}</span>`)}</div>
+        <div class="ps-pill" id="psPill">${(up && UT) ? `My Uploaded Poster <button type="button" onclick="event.stopPropagation();openUploadMapper()" style="margin-left:6px;padding:2px 9px;border-radius:99px;border:1px solid rgba(210,184,142,0.55);background:rgba(185,157,115,0.22);color:var(--p-hi);font-size:10px;font-weight:800;cursor:pointer">Adjust Fit</button><button type="button" onclick="event.stopPropagation();S.tm='b';save();go()" style="margin-left:4px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd-hi);background:var(--bg2);color:var(--tx);font-size:10px;font-weight:800;cursor:pointer">Built-in</button>` : (window._activeColItem ? `★ ${esc(window._activeColItem.name)} <button type="button" onclick="event.stopPropagation();window._activeColItem=null;go()" style="margin-left:6px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd-hi);background:var(--bg2);color:var(--tx);font-size:10px;font-weight:800;cursor:pointer">Original</button>` : `${esc(curTpl.n)} <span class="ps-cnt">${curPos + 1}/${list.length} · ${layLabel(curTpl.lay)}</span>`)}</div>
         <button type="button" id="psFavBtn" class="ps-fav ${isFavTpl(S.tpl) ? "on" : ""}" aria-label="Favorite template" onclick="toggleFavTpl(S.tpl)">${I.star}</button>
       </div>
       <div class="poster-wrap" id="posterStage" style="border-radius:16px">
@@ -9233,6 +9356,8 @@ function buildColsFromMeta(meta) {
 function ensureUploadCols() {
   if (!S.cal || typeof S.cal !== "object") S.cal = Object.assign({}, CAL0);
   if (!S.cal.box) S.cal.box = { t: S.cal.top || 30, b: S.cal.bot || 86, l: 4, r: 96 };
+  if (!["flat", "podium", "split"].includes(S.cal.layout)) S.cal.layout = "flat";
+  if (typeof S.cal.startRank !== "number" || S.cal.startRank < 1) S.cal.startRank = S.cal.layout === "podium" ? 4 : 1;
   if (!Array.isArray(S.cal.cols) || !S.cal.cols.length) {
     const meta = window._utMeta || (UT ? analyzeUploadedPoster(UT) : null);
     S.cal.cols = buildColsFromMeta(meta);
@@ -9247,7 +9372,7 @@ function analyzeUploadedPoster(img) {
     box: { t: 28, b: 88, l: 4, r: 96 },
     rawCols: null,
     font: "Rajdhani", hasTable: true, avgLuma: 60, plate: "none",
-    inkDark: "#18181c", inkLight: "#f6f6fa", slant: 0
+    inkDark: "#18181c", inkLight: "#f6f6fa", slant: 0, layout: "flat", startRank: 1
   };
   if (!img || !img.width || !img.height) return res;
   try {
@@ -9377,6 +9502,14 @@ function analyzeUploadedPoster(img) {
       res.bot = +(bands[bands.length - 1].yc / sh * 100).toFixed(1);
       res.box.t = +(bands[0].y0 / sh * 100).toFixed(1);
       res.box.b = +(bands[bands.length - 1].y1 / sh * 100).toFixed(1);
+      // Auto-detect Podium-style posters (1st/2nd/3rd hero cards above uniform lower table rows)
+      if (res.box.t >= 44 && res.rows >= 6 && res.rows <= 10) {
+        res.layout = "podium";
+        res.startRank = 4;
+      } else {
+        res.layout = "flat";
+        res.startRank = 1;
+      }
       const medH = med(bands.map(b => b.h));
       res.fs = +(Math.max(1.9, Math.min(3.8, (medH / sh) * (img.height / img.width) * 52))).toFixed(2);
 
@@ -9520,6 +9653,7 @@ function openUploadMapper() {
   if (!UT) return;
   ensureUploadCols();
   window._um.open = true;
+  window._um.tab = "table";
   window._um.snap = JSON.stringify(S.cal);
   window._um.hist = [];
   window._um.zoom = 1;
@@ -9537,6 +9671,33 @@ function closeUploadMapper(saveChanges) {
   const el = document.getElementById("umOverlay");
   if (el) el.remove();
   save(); go();
+}
+function umSetFormat(fmt) {
+  const cal = ensureUploadCols();
+  umPushHist();
+  cal.layout = fmt;
+  if (fmt === "podium") {
+    cal.startRank = 4;
+    cal.rows = 9;
+    if (cal.box.t < 42) { cal.box.t = 48; cal.top = 48; }
+    uiToast("Podium mode: Top 3 skipped · #4–12 below");
+  } else if (fmt === "split") {
+    cal.startRank = 1;
+    cal.rows = Math.max(6, cal.rows || 12);
+    uiToast("Split 2-Column mode active");
+  } else {
+    cal.startRank = 1;
+    cal.rows = Math.max(4, Math.min(25, S.teams.length || 12));
+    if (cal.box.t > 44) { cal.box.t = 28; cal.top = 28; }
+    uiToast("Flat Table mode (#1–" + cal.rows + ")");
+  }
+  save(); renderUploadMapper();
+}
+function umStepStartRank(d) {
+  const cal = ensureUploadCols();
+  umPushHist();
+  cal.startRank = Math.max(1, Math.min(20, (cal.startRank | 0 || 1) + d));
+  save(); renderUploadMapper();
 }
 function umApplyPreset(preset) {
   const cal = ensureUploadCols(), b = cal.box;
@@ -9606,6 +9767,22 @@ function renderUploadMapper() {
   let bodyHtml = "";
   if (tb === "table") {
     bodyHtml = `
+      <div class="um-card">
+        <div class="um-card-t">Poster Format (1-Tap Match)</div>
+        <div class="um-chips">
+          <button type="button" class="um-chip ${cal.layout === "flat" ? "on" : ""}" onclick="umSetFormat('flat')">Flat Table (#1–12)</button>
+          <button type="button" class="um-chip ${cal.layout === "podium" ? "on" : ""}" onclick="umSetFormat('podium')">Podium + #4–12</button>
+          <button type="button" class="um-chip ${cal.layout === "split" ? "on" : ""}" onclick="umSetFormat('split')">Split 2-Col</button>
+        </div>
+        <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)">
+          <div><div style="font-size:12.5px;font-weight:800">Start Rank</div><div style="font-size:10.5px;color:var(--mu)">Use #4 if your poster already has Top 3 boxes</div></div>
+          <div class="um-step">
+            <button type="button" onclick="umStepStartRank(-1)">−</button>
+            <span class="mono" style="font-size:13.5px;font-weight:900;min-width:30px;text-align:center">#${cal.startRank || 1}</span>
+            <button type="button" onclick="umStepStartRank(1)">+</button>
+          </div>
+        </div>
+      </div>
       <div class="um-card">
         <div class="um-card-t">Quick Column Presets</div>
         <div class="um-chips">
@@ -9849,6 +10026,8 @@ function umAutoFix() {
     top: meta.top, bot: meta.bot, fs: meta.fs,
     box: Object.assign({}, meta.box),
     cols: buildColsFromMeta(meta),
+    layout: meta.layout || "flat",
+    startRank: meta.startRank || (meta.layout === "podium" ? 4 : 1),
     ink: "auto", font: "auto", plate: "auto", slant: meta.slant || 0, bold: true, sink: true
   });
   save(); renderUploadMapper();
@@ -10046,13 +10225,16 @@ function pickTpl(inp) {
         top: meta.top, bot: meta.bot, fs: meta.fs,
         box: Object.assign({}, meta.box),
         cols: buildColsFromMeta(meta),
+        layout: meta.layout || "flat",
+        startRank: meta.startRank || (meta.layout === "podium" ? 4 : 1),
         ink: "auto", font: "auto", plate: "auto", slant: meta.slant || 0, bold: true, sink: true
       });
       try { document.fonts.load(`800 32px "${meta.font}"`).then(() => { draw(); if (window._um.open) drawUploadMapper(); }); } catch (e) {}
       save();
       go();
       openUploadMapper();
-      uiToast(`Found ${S.cal.rows} rows & ${S.cal.cols.length} columns. Check & Save!`);
+      const fmtName = S.cal.layout === "podium" ? `Podium + #${S.cal.startRank}–${S.cal.startRank + S.cal.rows - 1}` : `${S.cal.rows}-row table`;
+      uiToast(`Detected ${fmtName} · Tap Adjust or Save!`);
     });
   });
   inp.value = "";
@@ -11134,78 +11316,149 @@ function podiumL(x, T, W, H) {
 function mvpL(x, T, W, H) {
   const pm = posterMeta();
   const _hs = Math.max(0.7, Math.min(1.35, +(PE().headSc ?? 100) / 100));
-  x.fillStyle = "#08090d"; x.fillRect(0, 0, W, H);
+
+  // Rich broadcast dark studio backdrop with radial spotlight
+  x.fillStyle = "#070709"; x.fillRect(0, 0, W, H);
+  const bgG = x.createRadialGradient(W * 0.5, H * 0.26, 40, W * 0.5, H * 0.34, W * 0.78);
+  bgG.addColorStop(0, T.b + "cc");
+  bgG.addColorStop(0.52, T.a + "ee");
+  bgG.addColorStop(1, "#050507");
+  x.fillStyle = bgG; x.fillRect(0, 0, W, H);
+
+  // Subtle geometric diagonal shards
   x.save();
-  x.beginPath(); x.moveTo(0, 0); x.lineTo(W, 0); x.lineTo(W, H * 0.52); x.lineTo(0, H * 0.68); x.closePath();
-  const sg = x.createLinearGradient(0, 0, W, H * 0.65); sg.addColorStop(0, T.a); sg.addColorStop(0.65, T.b); sg.addColorStop(1, T.c + "aa");
-  x.fillStyle = sg; x.fill();
-  x.strokeStyle = T.c; x.lineWidth = 5;
-  x.beginPath(); x.moveTo(0, H * 0.68); x.lineTo(W, H * 0.52); x.stroke();
+  x.fillStyle = T.c + "14";
+  x.beginPath(); x.moveTo(0, H * 0.14); x.lineTo(W, 0); x.lineTo(W, H * 0.28); x.lineTo(0, H * 0.42); x.closePath(); x.fill();
+  x.fillStyle = T.c + "0d";
+  x.beginPath(); x.moveTo(0, H * 0.76); x.lineTo(W, H * 0.62); x.lineTo(W, H * 0.88); x.lineTo(0, H); x.closePath(); x.fill();
   x.restore();
+
   bgL(x, T, W, H); fxL(x, T, W, H);
-  ghostWord(x, "M V P", W, 370, 290, "#ffffff");
+  ghostWord(x, "M V P", W, 310, 320, "#ffffff");
 
-  logoL(x, 48, 34, 150, 100);
-  x.fillStyle = T.c; x.textAlign = "right"; x.textBaseline = "middle"; x.font = "800 22px " + FF;
-  x.fillText((ORG() ? ORG().toUpperCase() + "  ·  " : "") + pm.gameTag, W - 52, 68);
-  rr(x, 0, W - 340, 96, 288, 38, 8, T.c);
-  x.fillStyle = "#09090b"; x.textAlign = "center"; x.font = "900 20px " + FF;
-  x.fillText("MOST VALUABLE PLAYER", W - 196, 116);
+  // Top org header bar
+  logoL(x, 50, 36, 138, 92);
+  x.fillStyle = T.c; x.textAlign = "right"; x.textBaseline = "middle"; x.font = "800 21px " + FF;
+  x.fillText((ORG() ? ORG().toUpperCase() + "  ·  " : "") + pm.gameTag, W - 54, 66);
+  rr(x, 0, W - 344, 92, 290, 36, 8, T.c);
+  x.fillStyle = "#09090b"; x.textAlign = "center"; x.font = "900 19px " + FF;
+  x.fillText("MOST VALUABLE PLAYER", W - 199, 111);
 
-  const P = plAll(); let p = P[0]; if (S.mp) { const q = P.find(z => z.n + "|" + z.t === S.mp); if (q) p = q; }
-  if (!p) { x.textAlign = "center"; x.fillStyle = "#fff"; x.font = "700 40px " + FF; x.fillText("No player data yet.", W / 2, 660); drawPosterFooter(x, T, W, H); return; }
+  // Hero "MVP" Display Title
+  x.save();
+  x.textAlign = "center"; x.textBaseline = "middle";
+  x.shadowColor = T.c + "88"; x.shadowBlur = 32;
+  const mvpFs = Math.round(142 * _hs);
+  x.font = "900 " + mvpFs + "px " + FT;
+  const tGrad = x.createLinearGradient(0, 170, 0, 305);
+  tGrad.addColorStop(0, "#ffffff");
+  tGrad.addColorStop(0.55, T.r || "#fef3c7");
+  tGrad.addColorStop(1, T.c);
+  x.fillStyle = tGrad;
+  x.fillText("MVP", W / 2, 242);
+  x.restore();
+
+  // Accent divider under MVP title
+  const divG = x.createLinearGradient(W * 0.24, 0, W * 0.76, 0);
+  divG.addColorStop(0, "transparent"); divG.addColorStop(0.5, T.c); divG.addColorStop(1, "transparent");
+  x.fillStyle = divG; x.fillRect(W * 0.24, 312, W * 0.52, 4);
+  x.fillStyle = "rgba(255,255,255,0.72)"; x.textAlign = "center"; x.font = "800 22px " + FF;
+  x.fillText((pm.m === "squad" ? "TOURNAMENT MVP" : pm.modeUpper + " MVP") + "  ·  " + TT(), W / 2, 344);
+
+  const P = plAll(); let p = P[0];
+  if (S.mp) { const q = P.find(z => z.n + "|" + z.t === S.mp); if (q) p = q; }
+  if (!p) {
+    x.textAlign = "center"; x.fillStyle = "#fff"; x.font = "700 38px " + FF;
+    x.fillText("Add match player kills to generate MVP.", W / 2, 680);
+    drawPosterFooter(x, T, W, H); return;
+  }
+
+  // === LEFT: Framed Player Portrait / Character Showcase Box ===
+  const px0 = 54, py0 = 398, pw = 456, ph = 640;
+  x.save();
+  // Outer glow + metallic double border
+  x.shadowColor = T.c + "55"; x.shadowBlur = 28;
+  rr(x, 0, px0 - 6, py0 - 6, pw + 12, ph + 12, 24, T.c);
+  x.shadowBlur = 0;
+  rr(x, 0, px0, py0, pw, ph, 20, "#0b0d12");
+
+  // Clipped inner studio stage
+  x.beginPath(); x.roundRect(px0, py0, pw, ph, 20); x.clip();
+  const stg = x.createRadialGradient(px0 + pw / 2, py0 + ph * 0.36, 20, px0 + pw / 2, py0 + ph * 0.45, pw * 0.85);
+  stg.addColorStop(0, T.b + "bb"); stg.addColorStop(1, "#07080c");
+  x.fillStyle = stg; x.fillRect(px0, py0, pw, ph);
 
   const heroArt = PHI || pickGameChar(T, "mvp");
-  const fx0 = 190, fy0 = 175, fw = 700, fh = 695;
-  x.save();
-  const rg = x.createRadialGradient(W / 2, fy0 + fh * 0.45, 30, W / 2, fy0 + fh * 0.45, 380);
-  rg.addColorStop(0, T.c + "77"); rg.addColorStop(1, "transparent");
-  x.fillStyle = rg; x.fillRect(80, 120, W - 160, 760);
   if (PHI) {
-    poly(x, fx0 - 8, fy0 - 8, fw + 16, fh + 16, 36, T.c);
-    x.beginPath(); x.roundRect(fx0, fy0, fw, fh, 28); x.clip();
-    x.fillStyle = "#0b1118"; x.fillRect(fx0, fy0, fw, fh);
-    const sc = Math.max(fw / PHI.width, fh / PHI.height), w = PHI.width * sc, h = PHI.height * sc;
-    x.drawImage(PHI, fx0 + (fw - w) / 2, fy0 + (fh - h) / 2, w, h);
+    const sc = Math.max(pw / PHI.width, ph / PHI.height), w = PHI.width * sc, h = PHI.height * sc;
+    x.drawImage(PHI, px0 + (pw - w) / 2, py0 + (ph - h) / 2, w, h);
   } else if (heroArt) {
-    drawFittedChar(x, heroArt, fx0, fy0, fw, fh, T.c, true);
+    drawFittedChar(x, heroArt, px0 + 8, py0 + 18, pw - 16, ph - 18, T.c, true);
   } else {
-    const cx0 = W / 2, cy0 = fy0 + fh * 0.44;
     x.strokeStyle = T.c + "cc"; x.lineWidth = 5;
-    x.beginPath(); x.arc(cx0, cy0, 175, 0, Math.PI * 2); x.stroke();
-    x.strokeStyle = "#ffffff33"; x.lineWidth = 2;
-    x.beginPath(); x.arc(cx0, cy0, 210, 0, Math.PI * 2); x.stroke();
-    x.fillStyle = T.c; x.textAlign = "center"; x.font = "900 130px " + FT;
-    x.fillText("MVP", cx0, cy0 - 10);
-    x.fillStyle = "#ffffffdd"; x.font = "800 26px " + FF;
-    x.fillText("#1 MATCH DOMINATOR", cx0, cy0 + 82);
+    x.beginPath(); x.arc(px0 + pw / 2, py0 + ph * 0.45, 115, 0, Math.PI * 2); x.stroke();
+    x.fillStyle = T.c; x.textAlign = "center"; x.font = "900 84px " + FT;
+    x.fillText("#1", px0 + pw / 2, py0 + ph * 0.46);
   }
+
+  // Bottom vignette inside portrait frame
+  const pv = x.createLinearGradient(0, py0 + ph - 140, 0, py0 + ph);
+  pv.addColorStop(0, "transparent"); pv.addColorStop(1, "rgba(7,8,12,0.92)");
+  x.fillStyle = pv; x.fillRect(px0, py0 + ph - 140, pw, 140);
+  x.fillStyle = T.c; x.textAlign = "center"; x.font = "900 20px " + FF;
+  x.fillText("MVP #1 DOMINATOR", px0 + pw / 2, py0 + ph - 30);
   x.restore();
 
-  const fg = x.createLinearGradient(0, 720, 0, 1020);
-  fg.addColorStop(0, "transparent"); fg.addColorStop(0.55, "rgba(8,9,13,0.92)"); fg.addColorStop(1, "#08090d");
-  x.fillStyle = fg; x.fillRect(0, 720, W, 320);
-
-  x.textAlign = "center";
-  x.fillStyle = T.c; x.font = "900 32px " + FF;
-  x.fillText((pm.m === "squad" ? "TOURNAMENT MVP" : pm.modeUpper + " MVP") + "  ·  " + TT(), W / 2, 875);
-  let nfs = Math.round(92 * _hs); x.font = "900 " + nfs + "px " + FT;
-  while (x.measureText(p.n.toUpperCase()).width > W - 120 && nfs > 46) { nfs -= 4; x.font = "900 " + nfs + "px " + FT; }
-  x.save(); x.shadowColor = T.c + "66"; x.shadowBlur = 22;
-  x.fillStyle = "#ffffff"; x.fillText(p.n.toUpperCase(), W / 2, 948); x.restore();
-
-  poly(x, W / 2 - 220, 1002, 440, 44, 12, T.b);
-  x.fillStyle = "#ffffff"; x.font = "800 24px " + FF;
-  x.fillText(pm.m === "solo" ? "SOLO CHAMPION" : p.t.toUpperCase(), W / 2, 1025);
-
-  [[pm.killLab, p.k], ["MATCHES", p.m], ["AVG / MATCH", (p.k / (p.m || 1)).toFixed(1)]].forEach((c, i) => {
-    const cx0 = 56 + i * 332;
-    poly(x, cx0, 1078, 304, 146, 16, "rgba(255,255,255,0.06)");
-    x.strokeStyle = i === 0 ? T.c : "rgba(255,255,255,0.16)"; x.lineWidth = i === 0 ? 2.5 : 1.2;
-    x.strokeRect(cx0 + 2, 1080, 300, 142);
-    x.fillStyle = "rgba(255,255,255,0.72)"; x.font = "700 22px " + FF; x.fillText(c[0], cx0 + 152, 1114);
-    x.fillStyle = i === 0 ? T.c : "#ffffff"; x.font = "900 66px " + FT; x.fillText(String(c[1]), cx0 + 152, 1176);
+  // Precision corner brackets around portrait frame
+  x.save();
+  x.strokeStyle = "#ffffff"; x.lineWidth = 4;
+  const br = 26;
+  [[px0 - 12, py0 - 12, 1, 1], [px0 + pw + 12, py0 - 12, -1, 1], [px0 - 12, py0 + ph + 12, 1, -1], [px0 + pw + 12, py0 + ph + 12, -1, -1]].forEach(([bx, by, dx, dy]) => {
+    x.beginPath(); x.moveTo(bx, by + dy * br); x.lineTo(bx, by); x.lineTo(bx + dx * br, by); x.stroke();
   });
+  x.restore();
+
+  // === RIGHT: Stacked Pro Broadcast Stat Bars (NICK / TEAM / KILLS / AVG) ===
+  const rx = 544, rw = W - rx - 52;
+  const bars = [
+    { lab: "NICK", val: String(p.n || "PLAYER").toUpperCase(), accent: true },
+    { lab: pm.m === "solo" ? "MODE" : "TEAM", val: pm.m === "solo" ? "SOLO CHAMPION" : String(p.t || "SQUAD").toUpperCase(), accent: false },
+    { lab: pm.killLab || "KILLS", val: String(p.k || 0), accent: true },
+    { lab: "MATCHES", val: String(p.m || 1), accent: false },
+    { lab: "AVG / MATCH", val: (p.k / (p.m || 1)).toFixed(1), accent: false }
+  ];
+
+  bars.forEach((b, idx) => {
+    const by = py0 + 10 + idx * 124;
+    const bh = 104;
+    // Angled broadcast plate
+    poly(x, rx, by, rw, bh, 18, b.accent ? T.c : "rgba(255,255,255,0.08)");
+    if (!b.accent) {
+      x.strokeStyle = T.c + "66"; x.lineWidth = 2;
+      x.strokeRect(rx + 2, by + 2, rw - 4, bh - 4);
+    }
+    // Label pill
+    x.textAlign = "left"; x.textBaseline = "middle";
+    x.fillStyle = b.accent ? "rgba(9,9,11,0.72)" : T.c;
+    x.font = "900 18px " + FF;
+    x.fillText(b.lab, rx + 24, by + 28);
+
+    // Value auto-fitted cleanly
+    let vfs = idx === 2 ? 52 : 40;
+    x.font = "900 " + vfs + "px " + FT;
+    while (x.measureText(b.val).width > rw - 48 && vfs > 22) { vfs -= 2; x.font = "900 " + vfs + "px " + FT; }
+    x.fillStyle = b.accent ? "#09090b" : "#ffffff";
+    x.fillText(b.val, rx + 24, by + 70);
+  });
+
+  // Bottom highlight ribbon
+  rr(x, 0, 54, 1086, W - 108, 72, 16, "rgba(255,255,255,0.05)");
+  x.strokeStyle = T.c + "44"; x.lineWidth = 1.5;
+  x.strokeRect(55, 1087, W - 110, 70);
+  x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillStyle = "#ffffffdd"; x.font = "800 24px " + FF;
+  x.fillText(`${String(p.n || "").toUpperCase()}  ·  ${p.k} ${pm.killLab || "KILLS"} IN ${p.m || 1} ${(p.m || 1) === 1 ? "MATCH" : "MATCHES"}`, W / 2, 1122);
+
   drawPosterFooter(x, T, W, H);
 }
 
@@ -11592,8 +11845,10 @@ function tplL(x, W, H, sampleRows) {
   const c = ensureUploadCols();
   const meta = window._utMeta || (window._utMeta = analyzeUploadedPoster(UT));
   const d = sampleRows || calc();
-  const rows = Math.max(2, Math.min(25, (c.rows | 0) || d.length || 12));
-  const shown = d.slice(0, rows);
+  const startRank = Math.max(1, Math.min(24, (c.startRank | 0) || (c.layout === "podium" ? 4 : 1)));
+  const startIdx = startRank - 1;
+  const rows = Math.max(2, Math.min(25, (c.rows | 0) || Math.max(2, d.length - startIdx) || 12));
+  const shown = d.slice(startIdx, startIdx + rows);
   const b = c.box || { t: c.top || 28, b: c.bot || 88, l: 4, r: 96 };
   const topY = b.t * H / 100, botY = b.b * H / 100;
   const rowH = (botY - topY) / rows;
@@ -11661,11 +11916,26 @@ function tplL(x, W, H, sampleRows) {
     }
   }
 
+  const isSplit = c.layout === "split" && shown.length >= 4;
+  const halfRows = isSplit ? Math.ceil(shown.length / 2) : rows;
+  const effRowH = isSplit ? ((botY - topY) / halfRows) : rowH;
   shown.forEach((t, i) => {
-    const yc = topY + rowH * (i + 0.5);
+    const isRight = isSplit && i >= halfRows;
+    const localIdx = isRight ? (i - halfRows) : i;
+    const yc = topY + effRowH * (localIdx + 0.5);
     cols.forEach((col, ci) => {
       if (!col || col.hide || col.kind === "none") return;
-      const x0 = col.x0 * W / 100, x1 = col.x1 * W / 100, cw = Math.max(20, x1 - x0);
+      let cx0 = col.x0, cx1 = col.x1;
+      if (isSplit) {
+        const span = Math.max(10, (b.r ?? 96) - (b.l ?? 4));
+        const halfW = (span - 2) / 2;
+        const frac0 = (col.x0 - (b.l ?? 4)) / span;
+        const frac1 = (col.x1 - (b.l ?? 4)) / span;
+        const baseL = isRight ? ((b.l ?? 4) + halfW + 2) : (b.l ?? 4);
+        cx0 = baseL + frac0 * halfW;
+        cx1 = baseL + frac1 * halfW;
+      }
+      const x0 = cx0 * W / 100, x1 = cx1 * W / 100, cw = Math.max(20, x1 - x0);
       const pad = Math.min(cw * 0.14, 12);
       const al = col.align || (col.kind === "team" ? "left" : "center");
       let px = al === "left" ? x0 + pad : al === "right" ? x1 - pad : (x0 + x1) / 2;
@@ -11673,7 +11943,7 @@ function tplL(x, W, H, sampleRows) {
       const py = yc + (col.ny || 0) * H / 100;
       let fs = baseFs * ((col.size || 100) / 100);
       let txt = "";
-      if (col.kind === "rank") txt = fmtUpNum(i + 1, col.numFmt || "01", false, true);
+      if (col.kind === "rank") txt = fmtUpNum(startRank + i, col.numFmt || "01", false, true);
       else if (col.kind === "team") txt = String(t.name || "").toUpperCase();
       else if (col.kind === "mp") txt = fmtUpNum(t.m, col.numFmt || "1", col.zeroEmpty, false);
       else if (col.kind === "win") txt = fmtUpNum(t.b, col.numFmt || "1", col.zeroEmpty, false);
@@ -11866,6 +12136,7 @@ async function dlPng() {
     } catch (e) {}
   }
   if (!blob) { if (st) st.textContent = "Export failed — try 2K or 1080p."; uiToast("Could not render PNG at this size."); return; }
+  try { if (typeof trackEv === "function") trackEv("poster_dl"); } catch (_) {}
   await saveFile({ filename: `pointr-poster-${used}px.png`, data: blob });
   if (st) st.textContent = `Saved ${used}px PNG (${(blob.size / 1048576).toFixed(1)} MB)${used < want ? " · auto-fitted for device memory" : ""}.`;
   uiToast("Poster PNG downloaded.");
@@ -13224,6 +13495,7 @@ function regShareLinkCard() {
       a.href = URL.createObjectURL(blob);
       a.download = fname;
       a.click();
+      try { if (typeof trackEv === "function") trackEv("poster_dl", S.poTab === "pro" ? "pro" : "basic"); } catch (e) {}
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       uiToast("HD Link Card PNG saved + caption copied!");
     }, "image/png");
