@@ -22,7 +22,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Cinzel:wght@600;700;800&family=DM+Serif+Display:ital@0;1&family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Montserrat:wght@700;800&family=Orbitron:wght@700;900&family=Oswald:wght@600;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rajdhani:wght@600;700&family=Teko:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700;1,800&family=Bebas+Neue&family=Cinzel:wght@600;700;800&family=DM+Serif+Display:ital@0;1&family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Montserrat:wght@700;800&family=Orbitron:wght@700;900&family=Oswald:wght@600;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rajdhani:wght@600;700&family=Teko:wght@500;600&display=swap">
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -9449,26 +9449,55 @@ function buildColsFromMeta(meta) {
     mk(84, 96, "total", "center")
   ];
 }
+function defaultPodiumCards() {
+  return [
+    { ncx: 73.2, ny: 20.8, nw: 24.5, sy: 27.0, sxs: [63.1, 69.5, 75.8, 82.1], sw: 4.1, nSize: 90, sSize: 88, ink: "white" },
+    { ncx: 35.1, ny: 34.6, nw: 19.5, sy: 40.5, sxs: [27.5, 32.9, 38.1, 43.5], sw: 3.6, nSize: 74, sSize: 74, ink: "white" },
+    { ncx: 77.4, ny: 34.6, nw: 19.5, sy: 40.5, sxs: [70.3, 75.6, 81.0, 86.4], sw: 3.2, nSize: 74, sSize: 74, ink: "white" }
+  ];
+}
+function ensurePodiumArr(cal) {
+  if (!Array.isArray(cal.podium) || cal.podium.length !== 3) cal.podium = defaultPodiumCards();
+  return cal.podium;
+}
+function buildPodium6Cols() {
+  const mk = (x0, x1, kind, align, hide) => ({
+    x0: +x0.toFixed(1), x1: +x1.toFixed(1), kind, color: "auto", size: 100,
+    align: align || "center", numFmt: kind === "rank" ? "01" : "1", zeroEmpty: false, nx: 0, ny: 0, hide: !!hide
+  });
+  return [
+    mk(10.5, 17.5, "rank", "center", true),
+    mk(17.5, 58.5, "team", "left", false),
+    mk(58.5, 65.5, "win", "center", false),
+    mk(65.5, 73.5, "place", "center", false),
+    mk(73.5, 81.5, "kills", "center", false),
+    mk(81.5, 89.5, "total", "center", false)
+  ];
+}
 function ensureUploadCols() {
   if (!S.cal || typeof S.cal !== "object") S.cal = Object.assign({}, CAL0);
-  // Auto-upgrade legacy saved calibrations (< v3) so existing uploaded posters get Podium + Smart Ink + Auto-Hide Rank automatically
-  if (UT && (!S.cal.v || S.cal.v < 6)) {
+  if (UT && (!S.cal.v || S.cal.v < 7)) {
     const meta = analyzeUploadedPoster(UT);
     window._utMeta = meta;
+    const isPod = meta.layout === "podium";
     S.cal = Object.assign({}, CAL0, {
-      v: 6,
-      rows: meta.rows || S.cal.rows || 12,
-      top: meta.top, bot: meta.bot, fs: meta.fs,
-      box: Object.assign({}, meta.box),
-      cols: buildColsFromMeta(meta),
-      layout: meta.layout || "flat",
-      startRank: meta.startRank || (meta.layout === "podium" ? 4 : 1),
-      podiumCards: meta.layout === "podium",
+      v: 7,
+      rows: isPod ? 9 : (meta.rows || S.cal.rows || 12),
+      top: isPod ? 45.5 : meta.top,
+      bot: isPod ? 91.2 : meta.bot,
+      fs: meta.fs || 2.7,
+      box: isPod ? { t: 45.5, b: 91.2, l: 10.5, r: 89.5 } : Object.assign({}, meta.box),
+      cols: isPod ? buildPodium6Cols() : buildColsFromMeta(meta),
+      layout: isPod ? "podium" : (meta.layout || "flat"),
+      startRank: isPod ? 4 : (meta.startRank || 1),
+      podiumCards: isPod,
+      podium: defaultPodiumCards(),
       ink: "auto", font: "auto", plate: "auto", slant: meta.slant || 0, bold: true, sink: true
     });
     try { save(); } catch (e) {}
     return S.cal;
   }
+  ensurePodiumArr(S.cal);
   if (!S.cal.box) S.cal.box = { t: S.cal.top || 30, b: S.cal.bot || 86, l: 4, r: 96 };
   if (!["flat", "podium", "split"].includes(S.cal.layout)) S.cal.layout = "flat";
   if (typeof S.cal.startRank !== "number" || S.cal.startRank < 1) S.cal.startRank = S.cal.layout === "podium" ? 4 : 1;
@@ -9486,7 +9515,7 @@ function analyzeUploadedPoster(img) {
     rows: 12, top: 30, bot: 86, fs: 2.7,
     box: { t: 28, b: 88, l: 4, r: 96 },
     rawCols: null,
-    font: "Rajdhani", hasTable: true, avgLuma: 60, plate: "none",
+    font: "Barlow Condensed", hasTable: true, avgLuma: 60, plate: "none",
     inkDark: "#18181c", inkLight: "#f6f6fa", slant: 0, layout: "flat", startRank: 1
   };
   if (!img || !img.width || !img.height) return res;
@@ -9545,7 +9574,7 @@ function analyzeUploadedPoster(img) {
     res.inkLight = `rgb(${lR},${lG},${lB})`;
     if (avgL > 170) res.font = "Outfit";
     else if (warm > cool * 1.35) res.font = "Oswald";
-    else res.font = "Rajdhani";
+    else res.font = "Barlow Condensed";
 
     const y0Scan = Math.floor(sh * 0.16), y1Scan = Math.floor(sh * 0.95);
     const x0Scan = Math.floor(sw * 0.05), x1Scan = Math.floor(sw * 0.95);
@@ -9817,18 +9846,18 @@ function closeUploadMapper(saveChanges) {
 function umSetFormat(fmt) {
   const cal = ensureUploadCols();
   umPushHist();
-  cal.v = 6;
+  cal.v = 7;
   cal.layout = fmt;
   if (fmt === "podium") {
+    cal.v = 7;
     cal.startRank = 4;
     cal.rows = 9;
     cal.podiumCards = true;
-    if (!cal.box.t || cal.box.t < 36 || cal.box.t > 58) { cal.box.t = 43; cal.top = 43; }
-    if (cal.box.b < 84) { cal.box.b = 90; cal.bot = 90; }
-    if (cal.cols && cal.cols.length === 7) umApplyPreset(6);
-    const rCol = (cal.cols || []).find(c => c.kind === "rank");
-    if (rCol) rCol.hide = true;
-    uiToast("Podium mode: Top 3 cards filled · #4–12 snapped below");
+    cal.box = { t: 45.5, b: 91.2, l: 10.5, r: 89.5 };
+    cal.top = 45.5; cal.bot = 91.2;
+    cal.cols = buildPodium6Cols();
+    cal.podium = defaultPodiumCards();
+    uiToast("Podium mode: Top 3 editable · #4–12 snapped");
   } else if (fmt === "split") {
     cal.startRank = 1;
     cal.podiumCards = false;
@@ -9848,7 +9877,7 @@ function umSetFormat(fmt) {
 function umToggleHideRank() {
   const cal = ensureUploadCols();
   umPushHist();
-  cal.v = 6;
+  cal.v = 7;
   const rCol = (cal.cols || []).find(c => c.kind === "rank");
   if (rCol) {
     rCol.hide = !rCol.hide;
@@ -9859,7 +9888,7 @@ function umToggleHideRank() {
 function umTogglePodiumCards() {
   const cal = ensureUploadCols();
   umPushHist();
-  cal.v = 6;
+  cal.v = 7;
   cal.podiumCards = !cal.podiumCards;
   uiToast(cal.podiumCards ? "Top 3 Podium cards enabled" : "Top 3 Podium cards hidden");
   save(); renderUploadMapper();
@@ -10068,8 +10097,36 @@ function renderUploadMapper() {
           </div>
         </div>
       </details>`;
+  } else if (tb === "podium") {
+    const podArr = ensurePodiumArr(cal);
+    const pi = Math.max(0, Math.min(2, window._um.podIdx || 0));
+    const p = podArr[pi];
+    const pLbl = ["1ST Card", "2ND Card", "3RD Card"][pi];
+    bodyHtml = `
+      <div class="um-card">
+        <div class="um-card-t" style="display:flex;align-items:center;justify-content:space-between"><span>Edit Top 3 Podium Cards</span><button type="button" class="um-chip" style="padding:3px 9px;font-size:10px" onclick="umPodReset()">Reset</button></div>
+        <div class="um-chips">
+          ${["1ST", "2ND", "3RD"].map((lb, idx) => `<button type="button" class="um-chip ${pi === idx ? "on" : ""}" onclick="window._um.podIdx=${idx};renderUploadMapper()">${lb} Card</button>`).join("")}
+        </div>
+      </div>
+      <div class="um-card">
+        <div class="um-card-t">${pLbl} · Position & Size</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div class="um-step" style="justify-content:space-between"><span style="font-size:10.5px;font-weight:800;color:var(--mu)">Name X</span><button type="button" onclick="umPodNudge('ncx',-0.5)">−</button><span class="mono" style="font-size:11px;min-width:26px;text-align:center">${(+p.ncx).toFixed(1)}</span><button type="button" onclick="umPodNudge('ncx',0.5)">+</button></div>
+          <div class="um-step" style="justify-content:space-between"><span style="font-size:10.5px;font-weight:800;color:var(--mu)">Name Y</span><button type="button" onclick="umPodNudge('ny',-0.4)">−</button><span class="mono" style="font-size:11px;min-width:26px;text-align:center">${(+p.ny).toFixed(1)}</span><button type="button" onclick="umPodNudge('ny',0.4)">+</button></div>
+          <div class="um-step" style="justify-content:space-between"><span style="font-size:10.5px;font-weight:800;color:var(--mu)">Stats Y</span><button type="button" onclick="umPodNudge('sy',-0.4)">−</button><span class="mono" style="font-size:11px;min-width:26px;text-align:center">${(+p.sy).toFixed(1)}</span><button type="button" onclick="umPodNudge('sy',0.4)">+</button></div>
+          <div class="um-step" style="justify-content:space-between"><span style="font-size:10.5px;font-weight:800;color:var(--mu)">Stats X</span><button type="button" onclick="umPodShiftStats(-0.4)">−</button><span class="mono" style="font-size:11px;min-width:26px;text-align:center">${(+p.sxs[0]).toFixed(1)}</span><button type="button" onclick="umPodShiftStats(0.4)">+</button></div>
+          <div class="um-step" style="justify-content:space-between"><span style="font-size:10.5px;font-weight:800;color:var(--mu)">Name Sz</span><button type="button" onclick="umPodNudge('nSize',-4)">−</button><span class="mono" style="font-size:11px;min-width:26px;text-align:center">${p.nSize||80}</span><button type="button" onclick="umPodNudge('nSize',4)">+</button></div>
+          <div class="um-step" style="justify-content:space-between"><span style="font-size:10.5px;font-weight:800;color:var(--mu)">Stat Sz</span><button type="button" onclick="umPodNudge('sSize',-4)">−</button><span class="mono" style="font-size:11px;min-width:26px;text-align:center">${p.sSize||76}</span><button type="button" onclick="umPodNudge('sSize',4)">+</button></div>
+        </div>
+        <div class="um-chips" style="margin-top:9px">
+          <button type="button" class="um-chip ${(p.ink||'white')==='white'?'on':''}" onclick="umPodInk('white')">White Ink</button>
+          <button type="button" class="um-chip ${p.ink==='navy'?'on':''}" onclick="umPodInk('navy')">Dark Navy</button>
+          <button type="button" class="um-chip ${p.ink==='auto'?'on':''}" onclick="umPodInk('auto')">Auto Match</button>
+        </div>
+      </div>`;
   } else {
-    const upFonts = [["auto","Auto (Matched)"],["Rajdhani","Rajdhani"],["Oswald","Oswald"],["Bebas Neue","Bebas Neue"],["Montserrat","Montserrat"],["Outfit","Outfit"]];
+    const upFonts = [["auto","Auto (Barlow)"],["Barlow Condensed","Barlow Condensed"],["Rajdhani","Rajdhani"],["Oswald","Oswald"],["Bebas Neue","Bebas Neue"],["Montserrat","Montserrat"],["Outfit","Outfit"]];
     const plateOpts = [["auto","Auto"],["none","None (Poster has boxes)"],["dark","Subtle Dark Glass"],["light","Subtle Light Glass"]];
     bodyHtml = `
       <div class="um-card">
@@ -10119,17 +10176,44 @@ function renderUploadMapper() {
     </div>
     <div class="um-stage-wrap">
       <div class="um-canvas-box"><canvas id="umCv" style="${z > 1 ? `max-height:none;width:${Math.round(z * 100)}%` : ""}"></canvas></div>
-      <div class="um-status">${cal.rows} rows · ${cols.length} columns · Tap a column or drag gold handles · v3.4</div>
+      <div class="um-status">${cal.rows} rows · ${cols.length} columns · Tap a column or drag gold handles · v3.5</div>
     </div>
     <div class="um-body">${bodyHtml}</div>
     <div class="um-tabs">
       <button type="button" class="um-tab ${tb === "table" ? "on" : ""}" onclick="window._um.tab='table';renderUploadMapper()">⊞ 1 Table</button>
       <button type="button" class="um-tab ${tb === "cols" ? "on" : ""}" onclick="window._um.tab='cols';renderUploadMapper()">▥ 2 Columns</button>
       <button type="button" class="um-tab ${tb === "text" ? "on" : ""}" onclick="window._um.tab='text';renderUploadMapper()">T 3 Style</button>
+      <button type="button" class="um-tab ${tb === "podium" ? "on" : ""}" onclick="window._um.tab='podium';renderUploadMapper()">4 Podium</button>
     </div>`;
 
   bindUploadMapperCanvas();
   drawUploadMapper();
+}
+
+function umPodNudge(k, d) {
+  const cal = ensureUploadCols(), pod = ensurePodiumArr(cal), pi = Math.max(0, Math.min(2, window._um.podIdx || 0));
+  umPushHist();
+  pod[pi][k] = +((+pod[pi][k] || 0) + d).toFixed(2);
+  save(); renderUploadMapper();
+}
+function umPodShiftStats(d) {
+  const cal = ensureUploadCols(), pod = ensurePodiumArr(cal), pi = Math.max(0, Math.min(2, window._um.podIdx || 0));
+  umPushHist();
+  pod[pi].sxs = (pod[pi].sxs || []).map(v => +(v + d).toFixed(2));
+  save(); renderUploadMapper();
+}
+function umPodInk(mode) {
+  const cal = ensureUploadCols(), pod = ensurePodiumArr(cal), pi = Math.max(0, Math.min(2, window._um.podIdx || 0));
+  umPushHist();
+  pod[pi].ink = mode;
+  save(); renderUploadMapper();
+}
+function umPodReset() {
+  const cal = ensureUploadCols();
+  umPushHist();
+  cal.podium = defaultPodiumCards();
+  save(); renderUploadMapper();
+  uiToast("Top 3 Podium cards reset");
 }
 
 function umSetCol(k, v) {
@@ -10197,7 +10281,7 @@ function umAutoFix() {
   const meta = analyzeUploadedPoster(UT);
   window._utMeta = meta;
   S.cal = Object.assign({}, CAL0, {
-    v: 6,
+    v: 7,
     rows: meta.rows || Math.max(4, Math.min(25, S.teams.length || 12)),
     top: meta.top, bot: meta.bot, fs: meta.fs,
     box: Object.assign({}, meta.box),
@@ -12080,7 +12164,7 @@ function tplL(x, W, H, sampleRows) {
   const rowH = (botY - topY) / rows;
   const baseFs = Math.min(rowH * 0.57, Math.max(12, (c.fs || 2.7) * W / 100));
 
-  const chosenFont = (c.font && c.font !== "auto") ? c.font : (meta.font || "Rajdhani");
+  const chosenFont = (c.font && c.font !== "auto") ? c.font : (meta.font || "Barlow Condensed");
   const upFam = fam(chosenFont);
   if (chosenFont !== "Arial" && !FL[chosenFont]) {
     FL[chosenFont] = 1;
@@ -12136,15 +12220,14 @@ function tplL(x, W, H, sampleRows) {
     const sortedAll = allLums.slice().sort((u, v) => u - v);
     const spread = (sortedAll[Math.floor(sortedAll.length * 0.88)] ?? 60) - (sortedAll[Math.floor(sortedAll.length * 0.12)] ?? 60);
 
-    // Detect gradient bar (e.g. white-to-blue team bar): keep crisp white ink with tight poster-tinted edge stroke + slight right nudge past white fade
     const isGradBar = (startL >= 148 && medL < 145) || (spread >= 62 && medL < 155);
     if (isGradBar) {
-      return { fill: lt, stroke: dk, sh: "rgba(0,0,0,0.42)", mult: false, isLightBg: false, gradNudge: (col.kind === "team" && startL >= 155) ? 0.08 : 0 };
+      return { fill: "#FFFFFF", stroke: "", sh: "rgba(4,10,42,0.58)", mult: false, isLightBg: false, gradNudge: (col.kind === "team" && startL >= 155) ? 0.095 : 0 };
     }
     if (medL >= 140 && startL >= 132) {
-      return { fill: dk, stroke: "", sh: "", mult: sinkOn, isLightBg: true, gradNudge: 0 };
+      return { fill: dk, stroke: "", sh: "", mult: false, isLightBg: true, gradNudge: 0 };
     }
-    return { fill: lt, stroke: "", sh: "rgba(0,0,0,0.38)", mult: false, isLightBg: false, gradNudge: 0 };
+    return { fill: "#FFFFFF", stroke: "", sh: "rgba(4,10,42,0.45)", mult: false, isLightBg: false, gradNudge: 0 };
   };
 
   const cols = c.cols || [];
@@ -12240,52 +12323,44 @@ function tplL(x, W, H, sampleRows) {
     });
   });
 
-  // Auto-fill Top 3 Podium Cards (1st, 2nd, 3rd) above the table when in Podium mode
+  // Auto-fill Top 3 Podium Cards (1st, 2nd, 3rd) using user-editable S.cal.podium[0..2]
   if (c.layout === "podium" && c.podiumCards !== false && d.length >= 1) {
-    // Pixel-verified podium card centers scaled relative to detected table top b.t (9T9 baseline b.t = 45.2%)
-    const syScale = (b.t || 45.2) / 45.2;
-    const podSpecs = [
-      { idx: 0, ncx: 73.2, ny: 21.4 * syScale, nw: 24.5, sy: 27.0 * syScale, sxs: [63.1, 69.5, 75.8, 82.1], sw: 4.1 },
-      { idx: 1, ncx: 35.1, ny: 33.8 * syScale, nw: 19.5, sy: 40.3 * syScale, sxs: [27.5, 32.9, 38.1, 43.5], sw: 3.6 },
-      { idx: 2, ncx: 77.4, ny: 33.8 * syScale, nw: 19.5, sy: 40.3 * syScale, sxs: [70.3, 75.6, 81.0, 86.4], sw: 3.2 }
-    ];
-    const drawPodTxt = (txt, xp, yp, maxWPct, fsPx, wtVal) => {
+    const podArr = ensurePodiumArr(c);
+    const drawPodTxt = (txt, xp, yp, maxWPct, fsPx, wtVal, inkMode) => {
       if (!txt) return;
-      const luma = sampleLumaAt(xp, yp);
-      const isLt = luma >= 155;
+      const isLt = inkMode === "navy" ? true : (inkMode === "white" ? false : sampleLumaAt(xp, yp) >= 155);
       let fsUse = fsPx;
       const maxW = Math.max(16, maxWPct * W / 100);
       x.font = `${wtVal} ${fsUse}px ${upFam}`;
       while (x.measureText(txt).width > maxW && fsUse > 7.5) { fsUse -= 0.5; x.font = `${wtVal} ${fsUse}px ${upFam}`; }
       x.save();
       x.translate(xp * W / 100, yp * H / 100);
+      if (c.slant) x.transform(1, 0, Math.tan(-(c.slant * Math.PI / 180)), 1, 0, 0);
       x.font = `${wtVal} ${fsUse}px ${upFam}`;
       x.textAlign = "center";
       x.textBaseline = "middle";
       if (isLt) {
-        if (sinkOn) x.globalCompositeOperation = "multiply";
-        x.globalAlpha = 0.94;
-        x.fillStyle = meta.inkDark || "#121826";
+        x.globalAlpha = 0.96;
+        x.fillStyle = meta.inkDark || "#0B1538";
       } else {
         x.globalAlpha = 0.99;
-        x.lineJoin = "round";
-        x.lineWidth = Math.max(1.5, fsUse * 0.12);
-        x.strokeStyle = meta.inkDark || "#091028";
-        x.strokeText(txt, 0, 0);
+        x.shadowColor = "rgba(4,10,42,0.52)";
+        x.shadowBlur = 1.6;
+        x.shadowOffsetY = 1;
         x.fillStyle = "#FFFFFF";
       }
       x.fillText(txt, 0, 0);
       x.restore();
     };
-    podSpecs.forEach(p => {
-      const tm = d[p.idx];
-      if (!tm) return;
-      const nmFs = Math.max(10, baseFs * (p.idx === 0 ? 0.88 : 0.72));
-      drawPodTxt(String(tm.name || "").toUpperCase(), p.ncx, p.ny, p.nw, nmFs, 900);
+    podArr.forEach((p, idx) => {
+      const tm = d[idx];
+      if (!tm || !p) return;
+      const nmFs = Math.max(10, baseFs * ((p.nSize || 80) / 100));
+      drawPodTxt(String(tm.name || "").toUpperCase(), p.ncx, p.ny, p.nw || 20, nmFs, 800, p.ink || "white");
       const vals = [tm.b, tm.pp, tm.k, tm.tot].map(v => String(v ?? 0));
-      const stFs = Math.max(9.5, baseFs * (p.idx === 0 ? 0.86 : 0.72));
-      vals.forEach((val, vi) => {
-        drawPodTxt(val, p.sxs[vi], p.sy, p.sw, stFs, vi === 3 ? 900 : 800);
+      const stFs = Math.max(9.5, baseFs * ((p.sSize || 76) / 100));
+      (p.sxs || [63, 69, 75, 81]).forEach((sx, vi) => {
+        drawPodTxt(vals[vi], sx, p.sy, p.sw || 3.6, stFs, vi === 3 ? 800 : 700, p.ink || "white");
       });
     });
   }
