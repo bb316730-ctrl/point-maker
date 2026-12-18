@@ -5846,16 +5846,23 @@ function _pmDayKey(d) {
   const dt = d || new Date();
   return dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
 }
-function trackEv(name) {
-  if (!name || typeof name !== "string") return;
+function trackBatch(names) {
+  if (!Array.isArray(names) || !names.length) return;
   try {
     if (typeof _fbDb !== "undefined" && _fbDb && typeof firebase !== "undefined" && firebase.firestore && firebase.firestore.FieldValue) {
-      const safeKey = name.replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 32);
       const patch = { updatedAt: Date.now() };
-      patch[safeKey] = firebase.firestore.FieldValue.increment(1);
+      names.forEach(n => {
+        if (!n || typeof n !== "string") return;
+        const safeKey = n.replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 32);
+        if (safeKey) patch[safeKey] = firebase.firestore.FieldValue.increment(1);
+      });
       _fbDb.collection("analytics").doc("daily").collection("days").doc(_pmDayKey()).set(patch, { merge: true }).catch(() => {});
     }
   } catch (e) {}
+}
+function trackEv(name) {
+  if (!name || typeof name !== "string") return;
+  trackBatch([name]);
 }
 
 function settingsUI() {
@@ -12576,7 +12583,7 @@ async function dlPng() {
     } catch (e) {}
   }
   if (!blob) { if (st) st.textContent = "Export failed — try 2K or 1080p."; uiToast("Could not render PNG at this size."); return; }
-  try { if (typeof trackEv === "function") trackEv("poster_dl"); } catch (_) {}
+  try { if (typeof trackBatch === "function") trackBatch(["poster_dl", "ptab_" + (S.tm === "u" ? "custom" : (S.pt || "table")), "tpl_" + (S.tm === "u" ? "custom_upload" : (S.tpl || "default")), "game_" + (S.game === "bgmi" ? "bgmi" : "ff")]); } catch (_) {}
   await saveFile({ filename: `pointr-poster-${used}px.png`, data: blob });
   if (st) st.textContent = `Saved ${used}px PNG (${(blob.size / 1048576).toFixed(1)} MB)${used < want ? " · auto-fitted for device memory" : ""}.`;
   uiToast("Poster PNG downloaded.");
