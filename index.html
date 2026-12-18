@@ -10176,7 +10176,7 @@ function renderUploadMapper() {
     </div>
     <div class="um-stage-wrap">
       <div class="um-canvas-box"><canvas id="umCv" style="${z > 1 ? `max-height:none;width:${Math.round(z * 100)}%` : ""}"></canvas></div>
-      <div class="um-status">${cal.rows} rows · ${cols.length} columns · Tap a column or drag gold handles · v3.6</div>
+      <div class="um-status">${cal.rows} rows · ${cols.length} columns · Tap a column or drag gold handles · v3.7</div>
     </div>
     <div class="um-body">${bodyHtml}</div>
     <div class="um-tabs">
@@ -10406,8 +10406,30 @@ function bindUploadMapperCanvas() {
   };
   const onDown = (e) => {
     const p = ptPct(e), cal = ensureUploadCols(), b = cal.box, cols = cal.cols;
+    // 1. Direct tap/drag on Top 3 Podium Cards (1ST, 2ND, 3RD) above the table
+    if (cal.layout === "podium" && cal.podiumCards !== false && p.y < b.t - 2) {
+      const podArr = ensurePodiumArr(cal);
+      const hitPod = podArr.findIndex(pc => {
+        const rx0 = pc.ncx - (pc.nw || 20) * 0.65, rx1 = pc.ncx + (pc.nw || 20) * 0.65;
+        const ry0 = pc.ny - 3.5, ry1 = pc.sy + 3.5;
+        return p.x >= rx0 && p.x <= rx1 && p.y >= ry0 && p.y <= ry1;
+      });
+      if (hitPod >= 0) {
+        e.preventDefault();
+        umPushHist();
+        window._um.podIdx = hitPod;
+        window._um.tab = "podium";
+        const pc = podArr[hitPod];
+        window._um.drag = {
+          type: "pod", idx: hitPod, sx: p.x, sy: p.y,
+          origNcx: pc.ncx, origNy: pc.ny, origSy: pc.sy, origSxs: (pc.sxs || []).slice()
+        };
+        renderUploadMapper();
+        return;
+      }
+    }
     const edges = [cols[0].x0].concat(cols.map(c => c.x1));
-    let bestEdge = -1, bestD = 6.0;
+    let bestEdge = -1, bestD = 5.5;
     edges.forEach((xp, idx) => {
       const dist = Math.hypot(p.x - xp, p.y - (b.b + 1.8));
       if (dist < bestD) { bestD = dist; bestEdge = idx; }
@@ -10418,13 +10440,13 @@ function bindUploadMapperCanvas() {
       window._um.drag = { type: "edge", idx: bestEdge };
       return;
     }
-    if (Math.abs(p.y - b.t) < 4.8 && p.x >= cols[0].x0 - 3 && p.x <= cols[cols.length - 1].x1 + 3) {
+    if (Math.abs(p.y - b.t) < 4.2 && p.x >= cols[0].x0 - 3 && p.x <= cols[cols.length - 1].x1 + 3) {
       e.preventDefault(); umPushHist(); window._um.drag = { type: "top" }; return;
     }
-    if (Math.abs(p.y - b.b) < 4.8 && p.x >= cols[0].x0 - 3 && p.x <= cols[cols.length - 1].x1 + 3) {
+    if (Math.abs(p.y - b.b) < 4.2 && p.x >= cols[0].x0 - 3 && p.x <= cols[cols.length - 1].x1 + 3) {
       e.preventDefault(); umPushHist(); window._um.drag = { type: "bot" }; return;
     }
-    if (p.y >= b.t - 8 && p.y <= b.b + 4) {
+    if (p.y >= b.t - 4 && p.y <= b.b + 3) {
       const hit = cols.findIndex(c => p.x >= c.x0 && p.x <= c.x1);
       if (hit >= 0) {
         e.preventDefault();
@@ -10439,23 +10461,38 @@ function bindUploadMapperCanvas() {
     if (!dr) return;
     e.preventDefault();
     const p = ptPct(e), cal = ensureUploadCols(), b = cal.box, cols = cal.cols;
-    if (dr.type === "top") {
+    if (dr.type === "pod") {
+      const podArr = ensurePodiumArr(cal);
+      const pc = podArr[dr.idx];
+      if (pc) {
+        const dx = +(p.x - dr.sx).toFixed(2);
+        const dy = +(p.y - dr.sy).toFixed(2);
+        pc.ncx = +Math.max(8, Math.min(92, dr.origNcx + dx)).toFixed(2);
+        pc.ny = +Math.max(5, Math.min(b.t - 4, dr.origNy + dy)).toFixed(2);
+        pc.sy = +Math.max(8, Math.min(b.t - 1, dr.origSy + dy)).toFixed(2);
+        pc.sxs = dr.origSxs.map(v => +Math.max(4, Math.min(96, v + dx)).toFixed(2));
+      }
+    } else if (dr.type === "top") {
       b.t = +Math.max(4, Math.min(b.b - 12, p.y)).toFixed(1);
     } else if (dr.type === "bot") {
       b.b = +Math.max(b.t + 12, Math.min(98, p.y)).toFixed(1);
     } else if (dr.type === "edge") {
       const i = dr.idx;
+      const minWOf = col => (col && col.kind === "team") ? 14 : 4;
       if (i === 0) {
-        cols[0].x0 = +Math.max(1, Math.min(cols[0].x1 - 3, p.x)).toFixed(1);
+        cols[0].x0 = +Math.max(1, Math.min(cols[0].x1 - minWOf(cols[0]), p.x)).toFixed(1);
         b.l = cols[0].x0;
       } else if (i === cols.length) {
-        cols[cols.length - 1].x1 = +Math.max(cols[cols.length - 1].x0 + 3, Math.min(99, p.x)).toFixed(1);
+        cols[cols.length - 1].x1 = +Math.max(cols[cols.length - 1].x0 + minWOf(cols[cols.length - 1]), Math.min(99, p.x)).toFixed(1);
         b.r = cols[cols.length - 1].x1;
       } else {
-        const mn = cols[i - 1].x0 + 3, mx = cols[i].x1 - 3;
-        const nx = +Math.max(mn, Math.min(mx, p.x)).toFixed(1);
-        cols[i - 1].x1 = nx;
-        cols[i].x0 = nx;
+        const mn = cols[i - 1].x0 + minWOf(cols[i - 1]);
+        const mx = cols[i].x1 - minWOf(cols[i]);
+        if (mn <= mx) {
+          const nx = +Math.max(mn, Math.min(mx, p.x)).toFixed(1);
+          cols[i - 1].x1 = nx;
+          cols[i].x0 = nx;
+        }
       }
     }
     drawUploadMapper();
@@ -10495,13 +10532,19 @@ function pickTpl(inp) {
       window._activeColItem = null;
       const meta = analyzeUploadedPoster(im);
       window._utMeta = meta;
+      const isPod = meta.layout === "podium";
       S.cal = Object.assign({}, CAL0, {
-        rows: meta.rows || Math.max(4, Math.min(25, S.teams.length || 12)),
-        top: meta.top, bot: meta.bot, fs: meta.fs,
-        box: Object.assign({}, meta.box),
-        cols: buildColsFromMeta(meta),
-        layout: meta.layout || "flat",
-        startRank: meta.startRank || (meta.layout === "podium" ? 4 : 1),
+        v: 8,
+        rows: isPod ? 9 : (meta.rows || Math.max(4, Math.min(25, S.teams.length || 12))),
+        top: isPod ? 44.4 : meta.top,
+        bot: isPod ? 90.2 : meta.bot,
+        fs: meta.fs || 2.7,
+        box: isPod ? { t: 44.4, b: 90.2, l: 10.5, r: 89.5 } : Object.assign({}, meta.box),
+        cols: isPod ? buildPodium6Cols() : buildColsFromMeta(meta),
+        layout: isPod ? "podium" : (meta.layout || "flat"),
+        startRank: isPod ? 4 : (meta.startRank || 1),
+        podiumCards: isPod,
+        podium: defaultPodiumCards(),
         ink: "auto", font: "auto", plate: "auto", slant: meta.slant || 0, bold: true, sink: true
       });
       try { document.fonts.load(`800 32px "${meta.font}"`).then(() => { draw(); if (window._um.open) drawUploadMapper(); }); } catch (e) {}
