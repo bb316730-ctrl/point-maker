@@ -9452,11 +9452,11 @@ function buildColsFromMeta(meta) {
 function ensureUploadCols() {
   if (!S.cal || typeof S.cal !== "object") S.cal = Object.assign({}, CAL0);
   // Auto-upgrade legacy saved calibrations (< v3) so existing uploaded posters get Podium + Smart Ink + Auto-Hide Rank automatically
-  if (UT && (!S.cal.v || S.cal.v < 4)) {
+  if (UT && (!S.cal.v || S.cal.v < 6)) {
     const meta = analyzeUploadedPoster(UT);
     window._utMeta = meta;
     S.cal = Object.assign({}, CAL0, {
-      v: 4,
+      v: 6,
       rows: meta.rows || S.cal.rows || 12,
       top: meta.top, bot: meta.bot, fs: meta.fs,
       box: Object.assign({}, meta.box),
@@ -9631,7 +9631,7 @@ function analyzeUploadedPoster(img) {
       res.box.t = +(bands[0].y0 / sh * 100).toFixed(1);
       res.box.b = +(bands[bands.length - 1].y1 / sh * 100).toFixed(1);
       // Auto-detect Podium-style posters (1st/2nd/3rd hero cards above uniform lower table rows)
-      if (res.box.t >= 44 && res.rows >= 6 && res.rows <= 10) {
+      if (res.box.t >= 38 && res.rows >= 6 && res.rows <= 10) {
         res.layout = "podium";
         res.startRank = 4;
         res.hideRank = true;
@@ -9817,13 +9817,13 @@ function closeUploadMapper(saveChanges) {
 function umSetFormat(fmt) {
   const cal = ensureUploadCols();
   umPushHist();
-  cal.v = 4;
+  cal.v = 6;
   cal.layout = fmt;
   if (fmt === "podium") {
     cal.startRank = 4;
     cal.rows = 9;
     cal.podiumCards = true;
-    cal.box.t = 50; cal.top = 50;
+    if (!cal.box.t || cal.box.t < 36 || cal.box.t > 58) { cal.box.t = 43; cal.top = 43; }
     if (cal.box.b < 84) { cal.box.b = 90; cal.bot = 90; }
     if (cal.cols && cal.cols.length === 7) umApplyPreset(6);
     const rCol = (cal.cols || []).find(c => c.kind === "rank");
@@ -9848,7 +9848,7 @@ function umSetFormat(fmt) {
 function umToggleHideRank() {
   const cal = ensureUploadCols();
   umPushHist();
-  cal.v = 4;
+  cal.v = 6;
   const rCol = (cal.cols || []).find(c => c.kind === "rank");
   if (rCol) {
     rCol.hide = !rCol.hide;
@@ -9859,7 +9859,7 @@ function umToggleHideRank() {
 function umTogglePodiumCards() {
   const cal = ensureUploadCols();
   umPushHist();
-  cal.v = 4;
+  cal.v = 6;
   cal.podiumCards = !cal.podiumCards;
   uiToast(cal.podiumCards ? "Top 3 Podium cards enabled" : "Top 3 Podium cards hidden");
   save(); renderUploadMapper();
@@ -10119,7 +10119,7 @@ function renderUploadMapper() {
     </div>
     <div class="um-stage-wrap">
       <div class="um-canvas-box"><canvas id="umCv" style="${z > 1 ? `max-height:none;width:${Math.round(z * 100)}%` : ""}"></canvas></div>
-      <div class="um-status">${cal.rows} rows · ${cols.length} columns · Tap a column or drag gold handles · v3.2</div>
+      <div class="um-status">${cal.rows} rows · ${cols.length} columns · Tap a column or drag gold handles · v3.4</div>
     </div>
     <div class="um-body">${bodyHtml}</div>
     <div class="um-tabs">
@@ -10197,7 +10197,7 @@ function umAutoFix() {
   const meta = analyzeUploadedPoster(UT);
   window._utMeta = meta;
   S.cal = Object.assign({}, CAL0, {
-    v: 4,
+    v: 6,
     rows: meta.rows || Math.max(4, Math.min(25, S.teams.length || 12)),
     top: meta.top, bot: meta.bot, fs: meta.fs,
     box: Object.assign({}, meta.box),
@@ -12242,37 +12242,37 @@ function tplL(x, W, H, sampleRows) {
 
   // Auto-fill Top 3 Podium Cards (1st, 2nd, 3rd) above the table when in Podium mode
   if (c.layout === "podium" && c.podiumCards !== false && d.length >= 1) {
-    const tAnchor = b.t || 50;
-    const scaleY = tAnchor / 50;
+    // Pixel-verified podium card centers scaled relative to detected table top b.t (9T9 baseline b.t = 45.2%)
+    const syScale = (b.t || 45.2) / 45.2;
     const podSpecs = [
-      { idx: 0, nx: 58, ny: 34.8 * scaleY, nw: 31, sy: 40.3 * scaleY, sx0: 55.8, sx1: 89.2 },
-      { idx: 1, nx: 25.5, ny: 44.5 * scaleY, nw: 22, sy: 48.6 * scaleY, sx0: 24.5, sx1: 47.6 },
-      { idx: 2, nx: 66.5, ny: 44.5 * scaleY, nw: 22, sy: 48.6 * scaleY, sx0: 65.5, sx1: 88.6 }
+      { idx: 0, ncx: 73.2, ny: 21.4 * syScale, nw: 24.5, sy: 27.0 * syScale, sxs: [63.1, 69.5, 75.8, 82.1], sw: 4.1 },
+      { idx: 1, ncx: 35.1, ny: 33.8 * syScale, nw: 19.5, sy: 40.3 * syScale, sxs: [27.5, 32.9, 38.1, 43.5], sw: 3.6 },
+      { idx: 2, ncx: 77.4, ny: 33.8 * syScale, nw: 19.5, sy: 40.3 * syScale, sxs: [70.3, 75.6, 81.0, 86.4], sw: 3.2 }
     ];
-    const drawPodTxt = (txt, xp, yp, maxWPct, fsPx, align, wtVal) => {
+    const drawPodTxt = (txt, xp, yp, maxWPct, fsPx, wtVal) => {
       if (!txt) return;
       const luma = sampleLumaAt(xp, yp);
-      const isLt = luma >= 138;
+      const isLt = luma >= 155;
       let fsUse = fsPx;
-      const maxW = Math.max(18, maxWPct * W / 100);
+      const maxW = Math.max(16, maxWPct * W / 100);
       x.font = `${wtVal} ${fsUse}px ${upFam}`;
-      while (x.measureText(txt).width > maxW && fsUse > 8) { fsUse -= 0.6; x.font = `${wtVal} ${fsUse}px ${upFam}`; }
+      while (x.measureText(txt).width > maxW && fsUse > 7.5) { fsUse -= 0.5; x.font = `${wtVal} ${fsUse}px ${upFam}`; }
       x.save();
       x.translate(xp * W / 100, yp * H / 100);
       x.font = `${wtVal} ${fsUse}px ${upFam}`;
-      x.textAlign = align;
+      x.textAlign = "center";
       x.textBaseline = "middle";
       if (isLt) {
         if (sinkOn) x.globalCompositeOperation = "multiply";
-        x.globalAlpha = 0.93;
+        x.globalAlpha = 0.94;
         x.fillStyle = meta.inkDark || "#121826";
       } else {
-        x.globalAlpha = 0.97;
+        x.globalAlpha = 0.99;
         x.lineJoin = "round";
-        x.lineWidth = Math.max(1.8, fsUse * 0.14);
-        x.strokeStyle = meta.inkDark || "#0b1222";
+        x.lineWidth = Math.max(1.5, fsUse * 0.12);
+        x.strokeStyle = meta.inkDark || "#091028";
         x.strokeText(txt, 0, 0);
-        x.fillStyle = meta.inkLight || "#f8faff";
+        x.fillStyle = "#FFFFFF";
       }
       x.fillText(txt, 0, 0);
       x.restore();
@@ -12280,14 +12280,12 @@ function tplL(x, W, H, sampleRows) {
     podSpecs.forEach(p => {
       const tm = d[p.idx];
       if (!tm) return;
-      const nmFs = Math.max(11, baseFs * (p.idx === 0 ? 1.05 : 0.82));
-      drawPodTxt(String(tm.name || "").toUpperCase(), p.nx + p.nw * 0.5, p.ny, p.nw, nmFs, "center", 900);
+      const nmFs = Math.max(10, baseFs * (p.idx === 0 ? 0.88 : 0.72));
+      drawPodTxt(String(tm.name || "").toUpperCase(), p.ncx, p.ny, p.nw, nmFs, 900);
       const vals = [tm.b, tm.pp, tm.k, tm.tot].map(v => String(v ?? 0));
-      const span = p.sx1 - p.sx0;
-      const stFs = Math.max(10, baseFs * (p.idx === 0 ? 0.92 : 0.78));
+      const stFs = Math.max(9.5, baseFs * (p.idx === 0 ? 0.86 : 0.72));
       vals.forEach((val, vi) => {
-        const vx = p.sx0 + span * ((vi + 0.5) / 4);
-        drawPodTxt(val, vx, p.sy, span / 4.2, stFs, "center", vi === 3 ? 900 : 800);
+        drawPodTxt(val, p.sxs[vi], p.sy, p.sw, stFs, vi === 3 ? 900 : 800);
       });
     });
   }
