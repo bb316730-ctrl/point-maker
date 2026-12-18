@@ -7816,9 +7816,8 @@ async function readSS() {
 
     try { if (typeof trackEv === "function") trackEv("scan"); } catch (_) {}
     let out = !isBgmi ? await tryOnDevice() : null;
-    // Check if on-device scan missed too many teams (partial/cropped lobby or end SS)
-    const onDevDoubt = out ? out.rows.filter(r => !r.slot || r.doubt).length : 0;
-    const onDevWeak = !out || out.rows.length < Math.min(3, S.teams.length) || (out.rows.length >= 4 && onDevDoubt >= Math.ceil(out.rows.length * 0.45));
+    // Only fall back to Cloud AI if on-device scan genuinely failed (< 3 rows detected)
+    const onDevWeak = !out || out.rows.length < Math.min(3, S.teams.length);
 
     if (out && !onDevWeak) {
       usedOnDevice = true;
@@ -7833,8 +7832,17 @@ async function readSS() {
       });
     } else {
       // Cloud AI Worker for BGMI or Free Fire fallback (handles lobby SS + full/single-squad end SS)
-      scanStep(2, isBgmi ? "Reading BGMI screenshots with AI..." : (out ? "Recovering missed teams with Smart AI..." : "Reading Lobby & End SS with Smart AI..."), 55);
-      const aiRes = await aiWorkerScan(fs, lf);
+      scanStep(2, isBgmi ? "Reading BGMI screenshots with AI..." : "Reading screenshots with Smart AI...", 55);
+      let aiRes = null;
+      try {
+        aiRes = await aiWorkerScan(fs, lf);
+      } catch (aiErr) {
+        if (out && out.rows && out.rows.length) {
+          aiRes = null; // Gracefully fall back to on-device scan instead of failing!
+        } else {
+          throw aiErr;
+        }
+      }
       const aiRows = Array.isArray(aiRes) ? aiRes : (aiRes && Array.isArray(aiRes.rows) ? aiRes.rows : []);
       if (aiRes && aiRes.lobbyMap && typeof aiRes.lobbyMap === "object") {
         Object.entries(aiRes.lobbyMap).forEach(([sl, pls]) => {
@@ -7944,7 +7952,7 @@ async function fileToResizedB64(file, maxSide) {
         c.width = Math.max(1, Math.round(im.width * sc));
         c.height = Math.max(1, Math.round(im.height * sc));
         c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
-        const url = c.toDataURL("image/jpeg", 0.88);
+        const url = c.toDataURL("image/jpeg", 0.80);
         resolve(url.split(",")[1] || "");
       };
       im.src = rdr.result;
@@ -7965,7 +7973,7 @@ async function aiWorkerScan(files, lobbyFiles) {
   const callBatch = async (promptText, batchFiles) => {
     const parts = [{ text: promptText }];
     for (let i = 0; i < batchFiles.length; i++) {
-      const b64 = await fileToResizedB64(batchFiles[i], 1600);
+      const b64 = await fileToResizedB64(batchFiles[i], 1280);
       if (b64) parts.push({ inline_data: { mime_type: "image/jpeg", data: b64 } });
     }
     const body = JSON.stringify({
@@ -7975,7 +7983,7 @@ async function aiWorkerScan(files, lobbyFiles) {
     let res;
     for (let attempt = 0; attempt < 2; attempt++) {
       const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-      const tid = ctrl ? setTimeout(() => ctrl.abort(), 22000) : 0;
+      const tid = ctrl ? setTimeout(() => ctrl.abort(), 30000) : 0;
       try {
         res = await fetch(POINTR_AI_WORKER + "?model=gemini-2.5-flash-lite", {
           method: "POST",
@@ -8004,8 +8012,23 @@ async function aiWorkerScan(files, lobbyFiles) {
     return JSON.parse(clean);
   };
 
-  // Step A: Read Lobby screenshots first (if provided) so player IGNs map cleanly to slot numbers
+  // Fast single-call path when total images <= 4 (cuts mobile scan time in half!)
   const lobbyMap = {};
+  if (lobList.length && (endList.length + lobList.length <= 4)) {
+    const combinedPrompt = `You are given ${lobList.length} LOBBY screenshot(s) followed by ${endList.length} MATCH-END result screenshot(s) for ${gameName}. Match players from the lobby slots to the match-end placements. Return ONLY valid JSON: {"slots":[{"slot":1,"players":["IGN1","IGN2"]}],"rows":[{"place":1,"slot":1,"team":"exact team name or blank","players":["IGN1","IGN2","IGN3","IGN4"],"pk":[3,2,1,0],"kills":6}]}. Known teams & rosters: ${teamList}. Extract EVERY visible placement row accurately.`;
+    const parsed = await callBatch(combinedPrompt, lobList.concat(endList));
+    const slots = Array.isArray(parsed && parsed.slots) ? parsed.slots : [];
+    slots.forEach(s => {
+      const num = +s.slot || 0;
+      const pls = Array.isArray(s.players) ? s.players.map(x => String(x || "").trim()).filter(Boolean).slice(0, 4) : [];
+      if (num >= 1 && pls.length) lobbyMap[num] = pls;
+    });
+    const rows = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.rows) ? parsed.rows : []);
+    const byP = {};
+    rows.forEach(r => { const p = +r.place || 0; if (p >= 1 && !byP[p]) byP[p] = r; });
+    return { rows: Object.values(byP).sort((a, b) => (+a.place || 0) - (+b.place || 0)), lobbyMap };
+  }
+  // Multi-batch path for 5+ screenshots
   if (lobList.length) {
     try {
       const lobPrompt = `Read these ${gameName} custom room LOBBY screenshot(s). Extract every visible team slot number (1-25) and the player IGNs seated in that slot. Return ONLY valid JSON: {"slots":[{"slot":1,"players":["IGN1","IGN2","IGN3","IGN4"]}]}. Ignore empty seats.`;
@@ -8599,7 +8622,7 @@ function posterStudioUI() {
     `<div class="pt-rail" style="margin-bottom:10px">${PTS.map(([k, lab]) => `<button type="button" class="pt-card ${t === k ? "on" : ""}" onclick="window._activeColItem=null;S.pt='${k}';save();go()"><span class="pt-ic">${ptIcons[k] || I.poster}</span><span>${lab}</span></button>`).join("")}</div>` +
     `<div id="posterStageOuter" class="poster-stage-outer">
       <div class="ps-bar">
-        <div class="ps-pill" id="psPill">${(up && UT) ? `My Uploaded Poster <button type="button" onclick="event.stopPropagation();openUploadMapper()" style="margin-left:6px;padding:2px 9px;border-radius:99px;border:1px solid rgba(210,184,142,0.55);background:rgba(185,157,115,0.22);color:var(--p-hi);font-size:10px;font-weight:800;cursor:pointer">Adjust Fit</button><button type="button" onclick="event.stopPropagation();S.tm='b';save();go()" style="margin-left:4px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd-hi);background:var(--bg2);color:var(--tx);font-size:10px;font-weight:800;cursor:pointer">Built-in</button>` : (window._activeColItem ? `★ ${esc(window._activeColItem.name)} <button type="button" onclick="event.stopPropagation();window._activeColItem=null;go()" style="margin-left:6px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd-hi);background:var(--bg2);color:var(--tx);font-size:10px;font-weight:800;cursor:pointer">Original</button>` : `${esc(curTpl.n)} <span class="ps-cnt">${curPos + 1}/${list.length} · ${layLabel(curTpl.lay)}</span>`)}</div>
+        <div class="ps-pill" id="psPill">${(up && UT) ? `My Uploaded Poster <button type="button" onclick="event.stopPropagation();openUploadMapper()" style="margin-left:6px;padding:2px 9px;border-radius:99px;border:1px solid rgba(210,184,142,0.55);background:rgba(185,157,115,0.22);color:var(--p-hi);font-size:10px;font-weight:800;cursor:pointer">Fix Fit / Podium</button><button type="button" onclick="event.stopPropagation();S.tm='b';save();go()" style="margin-left:4px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd-hi);background:var(--bg2);color:var(--tx);font-size:10px;font-weight:800;cursor:pointer">Built-in</button>` : (window._activeColItem ? `★ ${esc(window._activeColItem.name)} <button type="button" onclick="event.stopPropagation();window._activeColItem=null;go()" style="margin-left:6px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd-hi);background:var(--bg2);color:var(--tx);font-size:10px;font-weight:800;cursor:pointer">Original</button>` : `${esc(curTpl.n)} <span class="ps-cnt">${curPos + 1}/${list.length} · ${layLabel(curTpl.lay)}</span>`)}</div>
         <button type="button" id="psFavBtn" class="ps-fav ${isFavTpl(S.tpl) ? "on" : ""}" aria-label="Favorite template" onclick="toggleFavTpl(S.tpl)">${I.star}</button>
       </div>
       <div class="poster-wrap" id="posterStage" style="border-radius:16px">
@@ -8821,6 +8844,8 @@ function openProEditor(initTab) {
   const snap = {};
   _PE_SNAP_KEYS.forEach(k => { snap[k] = S[k]; });
   snap.drops = JSON.parse(JSON.stringify(S.drops || {}));
+  snap.teams = JSON.parse(JSON.stringify(S.teams || []));
+  snap.matches = JSON.parse(JSON.stringify(S.matches || []));
   snap.gp = JSON.parse(JSON.stringify(GP()));
   window._peSnap = snap;
   window._edDraft = Object.assign(PE0(), JSON.parse(JSON.stringify(
@@ -8849,6 +8874,7 @@ function openProEditor(initTab) {
     <div class="pro-ed-sheet" id="peSheet"></div>
     <div class="pro-ed-dock" id="peDock">
       <button type="button" data-t="text">${I.poster}<span>Text</span></button>
+      <button type="button" data-t="data">${I.trophy}<span>Teams</span></button>
       <button type="button" data-t="char">${I.crown}<span>Char</span></button>
       <button type="button" data-t="layers">${I.tpl}<span>Layers</span></button>
       <button type="button" data-t="badges">${I.spark}<span>Badges</span></button>
@@ -9118,11 +9144,12 @@ function edGpSet(k, v, rebuildSheet) {
   if (rebuildSheet) renderProEditorSheet();
 }
 
-function edAddSticker(txt, col, bg) {
+function edAddSticker(txt, col, bg, style) {
   const pe = PE();
   if (pe.stickers.length >= 8) { uiToast("Max 8 badges per poster."); return; }
   const yOff = 320 + (pe.stickers.length % 4) * 84;
-  pe.stickers.push({ id: "st_" + Date.now(), text: txt || "FREE ENTRY", col: col || "#09090b", bg: bg || "#facc15", size: 28, x: 540, y: yOff });
+  const stMode = style || "pill";
+  pe.stickers.push({ id: "st_" + Date.now(), text: txt || "FREE ENTRY", col: col || "#09090b", bg: bg || "#facc15", size: (stMode === "clean" || stMode === "outline") ? 42 : 28, style: stMode, rot: 0, x: 540, y: yOff });
   window._edSel = { type: "sticker", idx: pe.stickers.length - 1 };
   renderProEditorSheet("sticker");
   updateProEdHeader();
@@ -9143,6 +9170,30 @@ function edDelSticker(i) {
   edRedraw();
 }
 
+function edEnsureMatch() {
+  if (!Array.isArray(S.matches) || !S.matches.length) {
+    S.matches = [{ p: S.teams.map(() => 0), k: S.teams.map(() => 0) }];
+    S.cur = 0;
+  }
+  const mi = Math.max(0, Math.min(S.matches.length - 1, S.cur | 0));
+  const m = S.matches[mi];
+  while (m.p.length < S.teams.length) m.p.push(0);
+  while (m.k.length < S.teams.length) m.k.push(0);
+  return m;
+}
+function edSetTeamName(i, val) {
+  if (i < 0 || i >= S.teams.length) return;
+  S.teams[i] = val;
+  lobStore();
+  edRedraw();
+}
+function edSetTeamScore(i, field, val) {
+  const m = edEnsureMatch();
+  const n = Math.max(0, Math.min(field === "p" ? S.teams.length : 99, parseInt(val, 10) || 0));
+  m[field][i] = n;
+  lobStore();
+  edRedraw();
+}
 function renderProEditorSheet(focusHint) {
   const sh = document.getElementById("peSheet");
   const dk = document.getElementById("peDock");
@@ -9236,6 +9287,25 @@ function renderProEditorSheet(focusHint) {
     } else if (focusHint === "logo") {
       const ls = document.getElementById("edLogoQuickSec"); if (ls) ls.scrollIntoView({ behavior: "smooth" });
     }
+  } else if (curTab === "data") {
+    const m = edEnsureMatch();
+    sh.innerHTML = `
+      <div class="pe-sec" style="margin-top:0;display:flex;align-items:center;justify-content:space-between">
+        <span>Edit Team Names &amp; Match ${(S.cur | 0) + 1} Scores</span>
+        <span style="font-size:10px;color:var(--p-hi);font-weight:800">Live Preview</span>
+      </div>
+      <div style="display:grid;grid-template-columns:28px 1fr 56px 56px;gap:6px;padding:0 2px 6px;font-size:10px;font-weight:800;color:var(--mu);text-transform:uppercase;letter-spacing:0.05em">
+        <span>#</span><span>Team Name</span><span style="text-align:center">Pos</span><span style="text-align:center">Kills</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        ${S.teams.map((nm, i) => `
+          <div style="display:grid;grid-template-columns:28px 1fr 56px 56px;gap:6px;align-items:center">
+            <span class="mono" style="font-size:11.5px;font-weight:800;color:var(--mu);text-align:center">${i + 1}</span>
+            <input type="text" value="${esc(nm)}" placeholder="Team ${i + 1}" style="min-height:36px;padding:0 9px;font-size:12.5px;font-weight:700" oninput="edSetTeamName(${i},this.value)">
+            <input type="number" min="0" max="${S.teams.length}" value="${+m.p[i] || 0}" aria-label="Placement" style="min-height:36px;padding:0 6px;text-align:center;font-size:12.5px;font-weight:800" oninput="edSetTeamScore(${i},'p',this.value)">
+            <input type="number" min="0" max="99" value="${+m.k[i] || 0}" aria-label="Kills" style="min-height:36px;padding:0 6px;text-align:center;font-size:12.5px;font-weight:800" oninput="edSetTeamScore(${i},'k',this.value)">
+          </div>`).join("")}
+      </div>`;
   } else if (curTab === "char") {
     sh.innerHTML = `
       <div class="pe-sec" style="margin-top:0">Character Cutout (Drag directly on poster to move)</div>
@@ -9697,8 +9767,10 @@ function umSetFormat(fmt) {
   if (fmt === "podium") {
     cal.startRank = 4;
     cal.rows = 9;
-    if (cal.box.t < 42) { cal.box.t = 48; cal.top = 48; }
-    uiToast("Podium mode: Top 3 skipped · #4–12 below");
+    cal.box.t = 50; cal.top = 50;
+    if (cal.box.b < 84) { cal.box.b = 90; cal.bot = 90; }
+    if (cal.cols && cal.cols.length === 7) umApplyPreset(6);
+    uiToast("Podium mode: Top 3 skipped · #4–12 snapped below");
   } else if (fmt === "split") {
     cal.startRank = 1;
     cal.rows = Math.max(6, cal.rows || 12);
@@ -9786,7 +9858,7 @@ function renderUploadMapper() {
   if (tb === "table") {
     bodyHtml = `
       <div class="um-card">
-        <div class="um-card-t">Poster Format (1-Tap Match)</div>
+        <div class="um-card-t" style="display:flex;align-items:center;justify-content:space-between"><span>Poster Format (1-Tap Match)</span><button type="button" class="um-chip" style="padding:3px 9px;font-size:10px" onclick="umAutoFix()">Auto-Detect</button></div>
         <div class="um-chips">
           <button type="button" class="um-chip ${cal.layout === "flat" ? "on" : ""}" onclick="umSetFormat('flat')">Flat Table (#1–12)</button>
           <button type="button" class="um-chip ${cal.layout === "podium" ? "on" : ""}" onclick="umSetFormat('podium')">Podium + #4–12</button>
@@ -10851,7 +10923,16 @@ function stdL(x, T, W, H) {
   const tt = (S.ph || "").trim().toUpperCase() || TT();
   const subText = (S.psub || "").trim().toUpperCase() || (modeUpper + " OVERALL STANDINGS");
   const cx = [632, 722, 812, 902, 992];
-  const _hs = Math.max(0.7, Math.min(1.35, +(PE().headSc ?? 100) / 100));
+  const _peT = PE();
+  const _hs = Math.max(0.7, Math.min(1.35, +(_peT.headSc ?? 100) / 100));
+  const _drawTitle = (txt, defX, defY, defAl, defFill) => {
+    const al = ["left", "center", "right"].includes(_peT.headAl) ? _peT.headAl : defAl;
+    const bx = (al === defAl ? defX : (al === "left" ? 52 : al === "right" ? W - 52 : W / 2)) + (+_peT.headX || 0);
+    const by = defY + (+_peT.headY || 0);
+    x.textAlign = al;
+    x.fillStyle = _peT.headCol || defFill;
+    x.fillText(txt, bx, by);
+  };
 
   ghostWord(x, modeUpper + " STANDINGS", W, 155, 138, T.c);
 
@@ -11007,7 +11088,7 @@ function stdL(x, T, W, H) {
     x.save(); x.textAlign = "center"; x.shadowColor = T.c + "77"; x.shadowBlur = 22;
     const tg = x.createLinearGradient(0, 88, 0, 180);
     tg.addColorStop(0, "#ffffff"); tg.addColorStop(0.6, T.r || "#e5e7eb"); tg.addColorStop(1, T.c);
-    x.fillStyle = tg; x.fillText(tt, W / 2, 132); x.restore();
+    _drawTitle(tt, W / 2, 132, "center", tg); x.restore();
 
     const rw = 380;
     const rg = x.createLinearGradient((W - rw) / 2, 0, (W + rw) / 2, 0);
@@ -11101,7 +11182,7 @@ function stdL(x, T, W, H) {
     let fs = Math.round(96 * _hs); x.font = "900 " + fs + "px " + FT;
     while (x.measureText(tt).width > 760 && fs > 48) { fs -= 4; x.font = "900 " + fs + "px " + FT; }
     x.save(); x.textAlign = "left"; x.shadowColor = T.c + "66"; x.shadowBlur = 18;
-    x.fillStyle = "#ffffff"; x.fillText(tt, 46, 148); x.restore();
+    _drawTitle(tt, 46, 148, "left", "#ffffff"); x.restore();
 
     x.fillStyle = T.c; x.textAlign = "left"; x.font = "800 24px " + FF;
     x.fillText(subText + (dateLine ? "   ·   " + dateLine : ""), 46, 218);
@@ -11125,7 +11206,7 @@ function stdL(x, T, W, H) {
       x.save(); x.textAlign = "left"; x.shadowColor = T.c + "77"; x.shadowBlur = 22;
       const tg = x.createLinearGradient(0, 90, 0, 185);
       tg.addColorStop(0, "#ffffff"); tg.addColorStop(0.6, T.r || "#e5e7eb"); tg.addColorStop(1, T.c);
-      x.fillStyle = tg; x.fillText(tt, 52, 136); x.restore();
+      _drawTitle(tt, 52, 136, "left", tg); x.restore();
       const rw = 380;
       const rg = x.createLinearGradient(52, 0, 52 + rw, 0);
       rg.addColorStop(0, T.b); rg.addColorStop(0.5, T.c); rg.addColorStop(1, T.b);
@@ -11144,7 +11225,7 @@ function stdL(x, T, W, H) {
       x.save(); x.textAlign = "center"; x.shadowColor = T.c + "66"; x.shadowBlur = 24;
       const tg = x.createLinearGradient(0, 90, 0, 192);
       tg.addColorStop(0, "#ffffff"); tg.addColorStop(0.62, T.r || "#e5e7eb"); tg.addColorStop(1, T.c);
-      x.fillStyle = tg; x.fillText(tt, W / 2, 138); x.restore();
+      _drawTitle(tt, W / 2, 138, "center", tg); x.restore();
       const rw = 420;
       const rg = x.createLinearGradient((W - rw) / 2, 0, (W + rw) / 2, 0);
       rg.addColorStop(0, T.b); rg.addColorStop(0.5, T.c); rg.addColorStop(1, T.b);
@@ -11174,7 +11255,7 @@ function stdL(x, T, W, H) {
     x.shadowColor = T.c + "77"; x.shadowBlur = 22;
     const tg = x.createLinearGradient(0, 130, 0, 220);
     tg.addColorStop(0, "#ffffff"); tg.addColorStop(0.6, T.r || "#e5e7eb"); tg.addColorStop(1, T.c);
-    x.fillStyle = tg; x.font = "900 " + fs + "px " + FT; x.fillText(tt, W - 52, 178); x.restore();
+    x.fillStyle = tg; x.font = "900 " + fs + "px " + FT; _drawTitle(tt, W - 52, 178, "right", tg); x.restore();
 
     const rw = 360, rx = W - 52 - rw;
     const rg = x.createLinearGradient(rx, 0, rx + rw, 0);
@@ -11204,7 +11285,7 @@ function stdL(x, T, W, H) {
     x.shadowColor = T.c + "88"; x.shadowBlur = 22;
     const tg = x.createLinearGradient(0, 48, 0, 148);
     tg.addColorStop(0, "#ffffff"); tg.addColorStop(0.55, T.r || "#e5e7eb"); tg.addColorStop(1, T.c);
-    x.fillStyle = tg; x.font = "900 " + fs + "px " + FT; x.fillText(tt, tx, 94); x.restore();
+    x.fillStyle = tg; x.font = "900 " + fs + "px " + FT; _drawTitle(tt, tx, 94, (hasLogo || ORG() ? "right" : "center"), tg); x.restore();
 
     const rw = 350, rx = (hasLogo || ORG()) ? W - 52 - rw : (W - rw) / 2;
     const rg = x.createLinearGradient(rx, 0, rx + rw, 0);
@@ -11409,8 +11490,11 @@ function mvpL(x, T, W, H) {
   tGrad.addColorStop(0, "#ffffff");
   tGrad.addColorStop(0.55, T.r || "#fef3c7");
   tGrad.addColorStop(1, T.c);
-  x.fillStyle = tGrad;
-  x.fillText("MVP", W / 2, 242);
+  const _mp = PE();
+  const _mAl = ["left","center","right"].includes(_mp.headAl) ? _mp.headAl : "center";
+  x.textAlign = _mAl;
+  x.fillStyle = _mp.headCol || tGrad;
+  x.fillText("MVP", (_mAl === "left" ? 64 : _mAl === "right" ? W - 64 : W / 2) + (+_mp.headX || 0), 242 + (+_mp.headY || 0));
   x.restore();
 
   // Accent divider under MVP title
