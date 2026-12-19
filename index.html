@@ -4755,7 +4755,12 @@ function openGoogleModal(startMode) {
         ? `<img src="${esc(safeImgSrc(draftAvatar))}" alt="Profile" style="width:62px;height:62px;border-radius:999px;object-fit:cover;border:2px solid var(--p-hi);flex:none">`
         : `<div class="acct-av" style="width:62px;height:62px;font-size:22px;flex:none">${esc(ini)}</div>`;
 
-      ov.innerHTML = `<div class="modal-card" onclick="event.stopPropagation()" style="max-height:88vh;overflow-y:auto">
+      const prevBody = ov.querySelector(".um-body");
+  const prevTab = window._um._lastTab;
+  const keepBodyScroll = (prevBody && prevTab === tb) ? prevBody.scrollTop : 0;
+  window._um._lastTab = tb;
+
+  ov.innerHTML = `<div class="modal-card" onclick="event.stopPropagation()" style="max-height:88vh;overflow-y:auto">
         <div class="modal-head" style="margin-bottom:10px">
           <div>
             <h3 style="margin:0">Organizer Account</h3>
@@ -7824,8 +7829,11 @@ async function readSS() {
 
     try { if (typeof trackEv === "function") trackEv("scan"); } catch (_) {}
     let out = !isBgmi ? await tryOnDevice() : null;
-    // Only fall back to Cloud AI if on-device scan genuinely failed (< 3 rows detected)
-    const onDevWeak = !out || out.rows.length < Math.min(3, S.teams.length);
+    // Match-physics check: escalate to Cloud AI if on-device scan has too few rows OR impossible/zero lobby kill totals
+    const _maxLobbyKills = isBgmi ? 96 : 48;
+    const _onDevTotKills = (out && Array.isArray(out.rows)) ? out.rows.reduce((a, r) => a + sumA((r.kills || []).slice(0, 4)), 0) : 0;
+    const _onDevInsane = (out && Array.isArray(out.rows)) && (_onDevTotKills > _maxLobbyKills || (out.rows.length >= 4 && _onDevTotKills === 0) || out.rows.some(r => (r.kills || []).some(k => +k > (isBgmi ? 25 : 20))));
+    const onDevWeak = !out || out.rows.length < Math.min(3, S.teams.length) || _onDevInsane;
 
     if (out && !onDevWeak) {
       usedOnDevice = true;
@@ -7877,20 +7885,34 @@ async function readSS() {
           throw new Error("Could not detect scoreboard rows. Make sure the lobby or result table is clearly visible, or use Manual scoring.");
         }
       } else {
+        const _maxPlK = isBgmi ? 25 : 20, _maxSqK = isBgmi ? 40 : 32;
         RV = aiRows.map(r => {
-          const pk = (Array.isArray(r.pk) ? r.pk : [r.kills || 0]).map(v => Math.max(0, +v || 0)).slice(0, 4);
+          const rawPk = Array.isArray(r.pk) ? r.pk.map(v => Math.max(0, Math.round(+v || 0))).slice(0, 4) : [];
+          const rawKills = Math.max(0, Math.round(+r.kills || 0));
+          let pk = rawPk.slice(0, 4);
           while (pk.length < 4) pk.push(0);
+          let pkSum = sumA(pk);
+          // Fix: if AI put total squad kills in r.kills while pk is [0,0,0,0], preserve r.kills instead of zeroing it!
+          if (pkSum === 0 && rawKills > 0 && rawKills <= _maxSqK) {
+            pk[0] = rawKills;
+            pkSum = rawKills;
+          }
+          // Flag suspiciously high player/squad kills (e.g. Damage misread as kills) so Review catches it
+          const badHigh = pk.some(k => k > _maxPlK) || pkSum > _maxSqK || rawKills > _maxSqK;
+          const kills = badHigh ? Math.min(pkSum || rawKills, _maxSqK) : pkSum;
+          const place = Math.max(1, Math.min(Math.max(25, S.teams.length), Math.round(+r.place || 1)));
           const pn = Array.isArray(r.players) ? r.players.map(s => String(s || "").trim()).filter(Boolean).slice(0, 4) : [];
           const slotNum = (+r.slot || 0);
           const directTi = (slotNum >= 1 && slotNum <= S.teams.length) ? (slotNum - 1) : -1;
+          const suspZeroWin = (place === 1 && kills === 0);
           return {
-            place: Math.max(1, +r.place || 1),
+            place,
             pk,
             players: pn.length ? pn.join(", ") : (r.team || (slotNum ? "Slot " + slotNum : "Unmatched")),
             pn,
             tag: String(r.team || "").trim(),
-            flag: 0,
-            kills: sumA(pk),
+            flag: (badHigh || suspZeroWin) ? 1 : 0,
+            kills,
             ti: directTi
           };
         });
@@ -8017,13 +8039,17 @@ async function aiWorkerScan(files, lobbyFiles) {
     const txt = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
       ? data.candidates[0].content.parts.map(p => p.text || "").join("") : "";
     const clean = txt.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
-    return JSON.parse(clean);
+    try { return JSON.parse(clean); } catch (_) {
+      const mObj = clean.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
+      if (mObj) { try { return JSON.parse(mObj[1]); } catch (_2) {} }
+      throw new Error("Could not parse AI response. Please retry the scan.");
+    }
   };
 
   // Fast single-call path when total images <= 4 (cuts mobile scan time in half!)
   const lobbyMap = {};
   if (lobList.length && (endList.length + lobList.length <= 4)) {
-    const combinedPrompt = `You are given ${lobList.length} LOBBY screenshot(s) followed by ${endList.length} MATCH-END result screenshot(s) for ${gameName}. Match players from the lobby slots to the match-end placements. Return ONLY valid JSON: {"slots":[{"slot":1,"players":["IGN1","IGN2"]}],"rows":[{"place":1,"slot":1,"team":"exact team name or blank","players":["IGN1","IGN2","IGN3","IGN4"],"pk":[3,2,1,0],"kills":6}]}. Known teams & rosters: ${teamList}. Extract EVERY visible placement row accurately.`;
+    const combinedPrompt = `You are given ${lobList.length} LOBBY screenshot(s) followed by ${endList.length} MATCH-END result screenshot(s) for ${gameName}. Match players from the lobby slots to the match-end placements. Return ONLY valid JSON: {"slots":[{"slot":1,"players":["IGN1","IGN2"]}],"rows":[{"place":1,"slot":1,"team":"exact team name or blank","players":["IGN1","IGN2","IGN3","IGN4"],"pk":[3,2,1,0],"kills":6}]}. Known teams & rosters: ${teamList}. CRITICAL: Read ONLY the KILLS/ELIMINATIONS column (small integers 0-15 per player). NEVER read Damage, Survival Time, or Total Points as kills. Extract EVERY visible placement row accurately.`;
     const parsed = await callBatch(combinedPrompt, lobList.concat(endList));
     const slots = Array.isArray(parsed && parsed.slots) ? parsed.slots : [];
     slots.forEach(s => {
@@ -8060,7 +8086,7 @@ async function aiWorkerScan(files, lobbyFiles) {
   const byP = {};
   for (let i = 0; i < endList.length; i += 4) {
     const batch = endList.slice(i, i + 4);
-    const prompt = `Read these ${gameName} match-end result screenshot(s). They may be full lobby scoreboards OR individual/cropped squad end screens (e.g. #1/12, #4/12). Return ONLY valid JSON: {"rows":[{"place":1,"slot":0,"team":"exact matched team name from known list or blank","players":["IGN1","IGN2","IGN3","IGN4"],"pk":[3,2,1,0],"kills":6}]}. Known teams & rosters: ${teamList}.${lobHint} Match each squad to its Slot/Team using player IGNs, clan tags, or lobby seating (even with stylized/Unicode fonts). Extract EVERY visible placement row accurately with per-player kills in pk and squad total kills in kills.`;
+    const prompt = `Read these ${gameName} match-end result screenshot(s). They may be full lobby scoreboards OR individual/cropped squad end screens (e.g. #1/12, #4/12). Return ONLY valid JSON: {"rows":[{"place":1,"slot":0,"team":"exact matched team name from known list or blank","players":["IGN1","IGN2","IGN3","IGN4"],"pk":[3,2,1,0],"kills":6}]}. Known teams & rosters: ${teamList}.${lobHint} Match each squad to its Slot/Team using player IGNs, clan tags, or lobby seating (even with stylized/Unicode fonts). CRITICAL: Read ONLY the KILLS/ELIMINATIONS column (small integers 0-15 per player). NEVER read Damage (100-4000), Survival Time, or Total Points as kills. If only squad total kills is shown, put it in kills and set pk to [kills,0,0,0]. Extract EVERY visible placement row accurately.`;
     const parsed = await callBatch(prompt, batch);
     const rows = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.rows) ? parsed.rows : []);
     rows.forEach(r => {
@@ -8126,6 +8152,8 @@ function rv() {
   if (new Set(ps).size < ps.length) w.push("Duplicate placement numbers");
   const unmatchedCount = RV.filter(r => r.ti < 0).length;
   if (unmatchedCount) w.push(`${unmatchedCount} new/unmatched squad${unmatchedCount > 1 ? "s" : ""}`);
+  const suspCount = RV.filter(r => r.flag).length;
+  if (suspCount) w.push(`${suspCount} row${suspCount > 1 ? "s" : ""} need kill/rank double-check`);
 
   // Detect missing/left squads (registered teams with 0 players present in this scan)
   const missingTeams = S.teams.filter((t, idx) => !tk.has(idx));
@@ -8141,10 +8169,30 @@ function rv() {
   d.innerHTML = (RVIMG.length ? `<div class="row" style="overflow-x:auto">${RVIMG.map((u, i) => `<img src="${u}" alt="" onclick="zoomImg(${i})" style="width:72px;height:72px;object-fit:cover;border-radius:10px;cursor:zoom-in;flex:none">`).join("")}</div>` : "") +
     (w.length ? `<div class="status-bar err">Check: ${esc(w.join(" · "))}</div>` : `<div class="status-bar ok">${I.check} All ${RV.length} squads verified and ready to apply.</div>`) +
     chgHtml +
-    RV.map((r, i) => `<div class="row" style="gap:6px"><input class="n-in" style="width:46px" type="number" value="${r.place}" onchange="RV[${i}].place=+this.value;rv()"><input class="n-in" style="width:46px" type="number" value="${r.kills}" onchange="RV[${i}].kills=+this.value"><select class="grow" onchange="RV[${i}].ti=+this.value;rv()"><option value="-1">— pick or add new —</option>${S.teams.map((t, j) => { const ls = window.__lastLobbySlots || []; const absent = ls.length >= 2 && !ls.includes(j + 1); return { t, j, l: absent || !!(teamStat(t) && teamStat(t).st === "left") }; }).filter(x => x.j === r.ti || !tk.has(x.j)).sort((a, b) => Number(a.l) - Number(b.l) || a.j - b.j).map(x => `<option value="${x.j}" ${x.j === r.ti ? "selected" : ""}>${esc(x.t)}${x.l ? " (LEFT)" : ""}</option>`).join("")}</select>${r.ti < 0 ? `<button type="button" class="btn sm p" onclick="addNewSquadMidMatch(${i})">+ New</button>` : ""}</div>`).join("") +
+    RV.map((r, i) => `<div class="row" style="gap:6px"><input class="n-in" style="width:46px" type="number" min="1" value="${r.place}" onchange="RV[${i}].place=Math.max(1,Math.round(+this.value||1));RV[${i}].flag=0;rv()"><input class="n-in" style="width:46px" type="number" min="0" value="${r.kills}" onchange="rvEditKills(${i},this.value)"><select class="grow" onchange="RV[${i}].ti=+this.value;rv()"><option value="-1">— pick or add new —</option>${S.teams.map((t, j) => { const ls = window.__lastLobbySlots || []; const absent = ls.length >= 2 && !ls.includes(j + 1); return { t, j, l: absent || !!(teamStat(t) && teamStat(t).st === "left") }; }).filter(x => x.j === r.ti || !tk.has(x.j)).sort((a, b) => Number(a.l) - Number(b.l) || a.j - b.j).map(x => `<option value="${x.j}" ${x.j === r.ti ? "selected" : ""}>${esc(x.t)}${x.l ? " (LEFT)" : ""}</option>`).join("")}</select>${r.ti < 0 ? `<button type="button" class="btn sm p" onclick="addNewSquadMidMatch(${i})">+ New</button>` : ""}</div>`).join("") +
     `<button type="button" class="btn p full" style="margin-top:8px" onclick="applyRV()">Apply to Match ${S.cur + 1}</button>`;
 }
 
+function rvEditKills(i, val) {
+  const r = RV[i]; if (!r) return;
+  const nk = Math.max(0, Math.round(+val || 0));
+  r.kills = nk;
+  r.flag = 0;
+  // Keep per-player pk array in sync so MVP leaderboard stays accurate after manual edits
+  if (!Array.isArray(r.pk) || !r.pk.length) r.pk = [nk, 0, 0, 0];
+  else {
+    const curSum = sumA(r.pk);
+    if (nk === 0) r.pk = [0, 0, 0, 0];
+    else if (curSum <= 0) r.pk = [nk, 0, 0, 0];
+    else {
+      const ratio = nk / curSum;
+      const scaled = r.pk.map(v => Math.floor(v * ratio));
+      let rem = nk - sumA(scaled);
+      for (let j = 0; j < scaled.length && rem > 0; j++) { scaled[j]++; rem--; }
+      r.pk = scaled;
+    }
+  }
+}
 function zoomImg(i) {
   const o = document.createElement("div");
   o.className = "overlay";
@@ -10164,7 +10212,7 @@ function renderUploadMapper() {
     </div>
     <div class="um-stage-wrap">
       <div class="um-canvas-box"><canvas id="umCv" style="${z > 1 ? `max-height:none;width:${Math.round(z * 100)}%` : ""}"></canvas></div>
-      <div class="um-status">${tb === "podium" ? "Drag the gold box on the poster to move 1ST / 2ND / 3RD · v3.8" : "Tap any column or drag the gold dots to align · v3.8"}</div>
+      <div class="um-status">${tb === "podium" ? "Drag the gold box on the poster to move 1ST / 2ND / 3RD · v3.9" : "Tap any column or drag the gold dots to align · v3.9"}</div>
     </div>
     <div class="um-body">${bodyHtml}</div>
     <div class="um-tabs">
@@ -10174,6 +10222,10 @@ function renderUploadMapper() {
       <button type="button" class="um-tab ${tb === "podium" ? "on" : ""}" onclick="window._um.tab='podium';renderUploadMapper()">Podium</button>
     </div>`;
 
+  if (keepBodyScroll > 0) {
+    const nb = ov.querySelector(".um-body");
+    if (nb) nb.scrollTop = keepBodyScroll;
+  }
   bindUploadMapperCanvas();
   drawUploadMapper();
 }
@@ -10190,7 +10242,7 @@ function umPodMove(dx, dy) {
     pc.sy = +Math.max(8, Math.min(94, (+pc.sy || 32) + dy)).toFixed(2);
     pc.sxs = (pc.sxs || []).map(v => +Math.max(4, Math.min(96, v + dx)).toFixed(2));
   }
-  save(); renderUploadMapper();
+  save(); drawUploadMapper();
 }
 function umPodSize(d) {
   const cal = ensureUploadCols(), pod = ensurePodiumArr(cal), pi = Math.max(0, Math.min(2, window._um.podIdx || 0));
@@ -10198,7 +10250,7 @@ function umPodSize(d) {
   umPushHist();
   if (m === "all" || m === "name") pc.nSize = Math.max(48, Math.min(140, (pc.nSize || 80) + d));
   if (m === "all" || m === "stats") pc.sSize = Math.max(48, Math.min(140, (pc.sSize || 76) + d));
-  save(); renderUploadMapper();
+  save(); drawUploadMapper();
 }
 function umPodNudge(k, d) {
   const cal = ensureUploadCols(), pod = ensurePodiumArr(cal), pi = Math.max(0, Math.min(2, window._um.podIdx || 0));
@@ -12591,18 +12643,32 @@ async function dlPng() {
 async function dlJpg() {
   const st = document.getElementById("dls");
   if (st) st.textContent = "Rendering fast WhatsApp JPG...";
-  const want = Math.min(2160, +S.dq || 1600), K = Math.max(1, want / 1350);
-  const c = document.createElement("canvas"); _drawNow(c, K);
-  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
+  const want = Math.min(2160, +S.dq || 1600);
+  let blob = null;
+  for (const h of [want, 1350, 1080]) {
+    try {
+      const c = document.createElement("canvas"); _drawNow(c, Math.max(0.8, h / 1350));
+      blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.92));
+      if (blob && blob.size > 1000) break;
+    } catch (e) {}
+  }
+  if (!blob) { if (st) st.textContent = "Export failed — try lowering quality."; uiToast("Could not render JPG on this device."); return; }
+  try { if (typeof trackBatch === "function") trackBatch(["poster_dl", "ptab_" + (S.tm === "u" ? "custom" : (S.pt || "table")), "tpl_" + (S.tm === "u" ? "custom_upload" : (S.tpl || "default")), "game_" + (S.game === "bgmi" ? "bgmi" : "ff")]); } catch (_) {}
   await saveFile({ filename: `pointr-poster-fast.jpg`, data: blob });
   if (st) st.textContent = `Saved Fast JPG (${(blob.size / 1024).toFixed(0)} KB) — ready for WhatsApp.`;
   uiToast("Fast WhatsApp JPG downloaded.");
 }
 async function shPng() {
   try {
-    const c = document.createElement("canvas"); draw(c, 2);
-    const bl = await new Promise(r => c.toBlob(r, "image/png")), f = new File([bl], "pointr-poster.png", { type: "image/png" });
-    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: "Pointr Standings" }); return; }
+    const c = document.createElement("canvas"); draw(c, 1.5);
+    const bl = await new Promise(r => c.toBlob(r, "image/png"));
+    if (!bl || bl.size < 1000) { dlPng(); return; }
+    const f = new File([bl], "pointr-poster.png", { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) {
+      try { if (typeof trackBatch === "function") trackBatch(["poster_dl", "ptab_" + (S.tm === "u" ? "custom" : (S.pt || "table")), "tpl_" + (S.tm === "u" ? "custom_upload" : (S.tpl || "default")), "game_" + (S.game === "bgmi" ? "bgmi" : "ff")]); } catch (_) {}
+      await navigator.share({ files: [f], title: "Pointr Standings" });
+      return;
+    }
     dlPng();
   } catch (e) { if (e && e.name !== "AbortError") dlPng(); }
 }
