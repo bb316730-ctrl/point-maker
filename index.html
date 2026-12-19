@@ -7723,17 +7723,76 @@ function mapAll(lobbySlots) {
     ur.add(ri); us.add(sl); used.add(sl);
   });
 
-  // Auto-match remaining unmatched squads ONLY to remaining ACTIVE (non-left, present-in-lobby) squads!
+  // Third pass: match clan tag, 3-char prefix, or CamelCase/word acronym inside player IGNs
+  // e.g. "TAZ.Arjunn"->"Taz x pablo", "AE.SUNNY"->"Axion Esports 2", "UWxBHANU!"->"UltraWarriors", "INF RIZZZ"->"Infinity esp!", "Tx.InFerno06"->"TITANIUM X", "IQOO.TGYami"->"TGSPORTS"
+  const normTok = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const STOP_W = new Set(["esports","esp","gaming","team","squad","official","ff","bgmi","pro","clan","org","the","sports","name"]);
+  const teamSigs = S.teams.map(t => {
+    const raw = String(t || "").trim();
+    const words = normTok(raw).split(" ").filter(Boolean);
+    const sigWords = words.filter(w => w.length >= 3 && !STOP_W.has(w) && !/^\d+$/.test(w));
+    const tags = new Set();
+    // Full significant words (e.g. "fury", "snow", "taz", "titanium") & 3-char prefix (e.g. "inf" for "infinity")
+    sigWords.forEach(w => {
+      tags.add(w);
+      if (w.length >= 6) tags.add(w.slice(0, 3));
+    });
+    // Word-initial acronym (e.g. "Axion Esports 2" -> "ae", "TITANIUM X" -> "tx")
+    const alphaWords = words.filter(w => /^[a-z]/.test(w));
+    if (alphaWords.length >= 2) {
+      const acr = alphaWords.slice(0, 2).map(w => w[0]).join("");
+      if (acr.length === 2 && acr !== "tn") tags.add(acr);
+    }
+    // CamelCase initials (e.g. "UltraWarriors" -> "uw")
+    const caps = raw.match(/[A-Z]/g);
+    if (caps && caps.length === 2 && !raw.includes(" ")) tags.add(caps.join("").toLowerCase());
+    // Leading 2-letter uppercase prefix before "sports"/"gaming"/"esports" (e.g. "TGSPORTS" -> "tg")
+    const mPre = raw.match(/^([A-Za-z]{2})(?:sports|esports|gaming)/i);
+    if (mPre) tags.add(mPre[1].toLowerCase());
+    return { full: sigWords, tags: [...tags] };
+  });
+  const C2 = [];
+  RV.forEach((r, ri) => {
+    if (r.ti >= 0 || !Array.isArray(r.pn) || !r.pn.length) return;
+    const pNorms = r.pn.map(normTok).filter(Boolean);
+    if (!pNorms.length) return;
+    S.teams.forEach((t, ti) => {
+      if (used.has(ti + 1) || isLeftOrAbsent(ti)) return;
+      const sig = teamSigs[ti];
+      if (!sig.tags.length) return;
+      let score = 0;
+      pNorms.forEach(pn => {
+        const parts = pn.split(" ");
+        for (const tk of sig.tags) {
+          if (tk.length >= 4 && pn.includes(tk)) { score += 3; break; }
+          if (tk.length === 3 && (parts[0] === tk || parts.some(p => p === tk))) { score += 2.5; break; }
+          if (tk.length === 2 && (parts[0] === tk || pn.startsWith(tk + "x") || parts.some(p => p.startsWith(tk) && p.length >= 4 && p !== "the"))) { score += 2; break; }
+        }
+      });
+      if (score >= 2) C2.push([ri, ti + 1, score]);
+    });
+  });
+  C2.sort((a, b) => b[2] - a[2]);
+  const ur2 = new Set(), us2 = new Set();
+  C2.forEach(([ri, sl, hits]) => {
+    if (ur2.has(ri) || us2.has(sl) || sl > S.teams.length || used.has(sl)) return;
+    RV[ri].ti = sl - 1;
+    RV[ri].info = `Matched by IGN tag (${hits}p)`;
+    ur2.add(ri); us2.add(sl); used.add(sl);
+  });
+
+  // ONLY auto-match when strictly 1 unmatched squad & 1 active team remain (never blindly guess Booyah/ranks!)
   const unmatched = RV.map((r, ri) => ({ r, ri })).filter(x => x.r.ti < 0);
   const availActive = S.teams.map((t, ti) => ti).filter(ti => !used.has(ti + 1) && !isLeftOrAbsent(ti));
-  if (unmatched.length && availActive.length) {
-    const exactOneToOne = unmatched.length === 1 && availActive.length === 1;
-    unmatched.forEach((x, idx) => {
-      if (idx >= availActive.length) return;
-      const ti = availActive[idx];
-      x.r.ti = ti;
-      x.r.info = exactOneToOne ? "Matched to active non-left squad" : "Auto-matched to active squad";
-      x.r.flag = !exactOneToOne;
+  if (unmatched.length === 1 && availActive.length === 1) {
+    const ti = availActive[0];
+    unmatched[0].r.ti = ti;
+    unmatched[0].r.info = "Matched to last active squad";
+    unmatched[0].r.flag = 0;
+  } else {
+    unmatched.forEach(x => {
+      x.r.info = "Unmatched — pick team";
+      x.r.flag = 1;
     });
   }
 }
@@ -7828,94 +7887,83 @@ async function readSS() {
     };
 
     try { if (typeof trackEv === "function") trackEv("scan"); } catch (_) {}
-    let out = !isBgmi ? await tryOnDevice() : null;
-    // Match-physics check: escalate to Cloud AI if on-device scan has too few rows OR impossible/zero lobby kill totals
-    const _maxLobbyKills = isBgmi ? 96 : 48;
-    const _onDevTotKills = (out && Array.isArray(out.rows)) ? out.rows.reduce((a, r) => a + sumA((r.kills || []).slice(0, 4)), 0) : 0;
-    const _onDevInsane = (out && Array.isArray(out.rows)) && (_onDevTotKills > _maxLobbyKills || (out.rows.length >= 4 && _onDevTotKills === 0) || out.rows.some(r => (r.kills || []).some(k => +k > (isBgmi ? 25 : 20))));
-    const onDevWeak = !out || out.rows.length < Math.min(3, S.teams.length) || _onDevInsane;
+    // Cloud Smart AI is PRIMARY for both Free Fire & BGMI (reads real IGNs, exact Booyah #1 & kills across all devices).
+    // On-device ffscan.js is used strictly as an offline / Worker-error fallback.
+    scanStep(2, isBgmi ? "Reading BGMI screenshots with Smart AI..." : "Reading Free Fire screenshots with Smart AI...", 50);
+    let aiRes = null, aiErr = null;
+    try {
+      aiRes = await aiWorkerScan(fs, lf);
+    } catch (err) {
+      aiErr = err;
+    }
+    const aiRows = Array.isArray(aiRes) ? aiRes : (aiRes && Array.isArray(aiRes.rows) ? aiRes.rows : []);
+    if (aiRes && aiRes.lobbyMap && typeof aiRes.lobbyMap === "object") {
+      S.ro = S.ro || {};
+      Object.entries(aiRes.lobbyMap).forEach(([sl, pls]) => {
+        const sNum = +sl;
+        if (sNum >= 1 && Array.isArray(pls) && pls.length) {
+          LBM[sNum] = pls;
+          if (!lobbySlots.includes(sNum)) lobbySlots.push(sNum);
+          const tn = S.teams[sNum - 1];
+          if (tn && pls.length >= 2) S.ro[tn] = pls.slice(0, 4);
+        }
+      });
+      try { lobStore(); save(); } catch (_) {}
+    }
 
-    if (out && !onDevWeak) {
-      usedOnDevice = true;
-      nameSheet = out.nameSheet || null;
-      lobbySlots = out.lobbySlots || [];
-      RV = out.rows.map(r => {
-        const pk = r.kills.slice(0, 4);
+    if (aiRows && aiRows.length) {
+      const _maxPlK = isBgmi ? 25 : 20, _maxSqK = isBgmi ? 40 : 32;
+      const hasLobbyRef = lf.length > 0 || Object.keys(LBM).length > 0;
+      // Detect AI copying placement rank into slot (e.g. place=1->slot=1, place=2->slot=2) when no lobby SS was given
+      const slottedRows = aiRows.filter(r => (+r.slot || 0) >= 1);
+      const slotMirrorsPlace = !hasLobbyRef && slottedRows.length >= 2 && slottedRows.every(r => (+r.slot || 0) === Math.round(+r.place || 0));
+
+      RV = aiRows.map(r => {
+        const rawPk = Array.isArray(r.pk) ? r.pk.map(v => Math.max(0, Math.round(+v || 0))).slice(0, 4) : [];
+        const rawKills = Math.max(0, Math.round(+r.kills || 0));
+        let pk = rawPk.slice(0, 4);
         while (pk.length < 4) pk.push(0);
-        const ti = r.slot && r.slot <= S.teams.length ? r.slot - 1 : -1;
-        const ros = (ti >= 0 && S.ro && S.ro[S.teams[ti]]) || [];
-        return { place: r.place, pk, players: ros.length ? ros.join(", ") : (r.slot ? "Slot " + r.slot : "Unmatched"), pn: ros.slice(), tag: "", flag: r.doubt, kills: sumA(pk), ti };
+        let pkSum = sumA(pk);
+        if (pkSum === 0 && rawKills > 0 && rawKills <= _maxSqK) {
+          pk[0] = rawKills;
+          pkSum = rawKills;
+        }
+        const badHigh = pk.some(k => k > _maxPlK) || pkSum > _maxSqK || rawKills > _maxSqK;
+        const kills = badHigh ? Math.min(pkSum || rawKills, _maxSqK) : pkSum;
+        const place = Math.max(1, Math.min(Math.max(25, S.teams.length), Math.round(+r.place || 1)));
+        const pn = Array.isArray(r.players) ? r.players.map(s => String(s || "").trim()).filter(Boolean).slice(0, 4) : [];
+        const slotNum = (+r.slot || 0);
+        // Only trust direct slot number when a lobby SS was scanned (or slot genuinely differs from place)
+        const trustSlot = hasLobbyRef || (!slotMirrorsPlace && slotNum >= 1 && slotNum <= S.teams.length && !String(r.team || "").trim() && !pn.length);
+        const directTi = (trustSlot && slotNum >= 1 && slotNum <= S.teams.length) ? (slotNum - 1) : -1;
+        const suspZeroWin = (place === 1 && kills === 0);
+        return {
+          place,
+          pk,
+          players: pn.length ? pn.join(", ") : (r.team || (trustSlot && slotNum ? "Slot " + slotNum : "Unmatched")),
+          pn,
+          tag: String(r.team || "").trim(),
+          flag: (badHigh || suspZeroWin) ? 1 : 0,
+          kills,
+          ti: directTi
+        };
       });
     } else {
-      // Cloud AI Worker for BGMI or Free Fire fallback (handles lobby SS + full/single-squad end SS)
-      scanStep(2, isBgmi ? "Reading BGMI screenshots with AI..." : "Reading screenshots with Smart AI...", 55);
-      let aiRes = null;
-      try {
-        aiRes = await aiWorkerScan(fs, lf);
-      } catch (aiErr) {
-        if (out && out.rows && out.rows.length) {
-          aiRes = null; // Gracefully fall back to on-device scan instead of failing!
-        } else {
-          throw aiErr;
-        }
-      }
-      const aiRows = Array.isArray(aiRes) ? aiRes : (aiRes && Array.isArray(aiRes.rows) ? aiRes.rows : []);
-      if (aiRes && aiRes.lobbyMap && typeof aiRes.lobbyMap === "object") {
-        Object.entries(aiRes.lobbyMap).forEach(([sl, pls]) => {
-          const sNum = +sl;
-          if (sNum >= 1 && Array.isArray(pls) && pls.length) {
-            LBM[sNum] = pls;
-            if (!lobbySlots.includes(sNum)) lobbySlots.push(sNum);
-          }
-        });
-      }
-      if (!aiRows || !aiRows.length) {
-        if (out && out.rows && out.rows.length) {
-          usedOnDevice = true;
-          nameSheet = out.nameSheet || null;
-          lobbySlots = out.lobbySlots || [];
-          RV = out.rows.map(r => {
-            const pk = r.kills.slice(0, 4);
-            while (pk.length < 4) pk.push(0);
-            const ti = r.slot && r.slot <= S.teams.length ? r.slot - 1 : -1;
-            const ros = (ti >= 0 && S.ro && S.ro[S.teams[ti]]) || [];
-            return { place: r.place, pk, players: ros.length ? ros.join(", ") : (r.slot ? "Slot " + r.slot : "Unmatched"), pn: ros.slice(), tag: "", flag: r.doubt, kills: sumA(pk), ti };
-          });
-        } else {
-          throw new Error("Could not detect scoreboard rows. Make sure the lobby or result table is clearly visible, or use Manual scoring.");
-        }
-      } else {
-        const _maxPlK = isBgmi ? 25 : 20, _maxSqK = isBgmi ? 40 : 32;
-        RV = aiRows.map(r => {
-          const rawPk = Array.isArray(r.pk) ? r.pk.map(v => Math.max(0, Math.round(+v || 0))).slice(0, 4) : [];
-          const rawKills = Math.max(0, Math.round(+r.kills || 0));
-          let pk = rawPk.slice(0, 4);
+      // Offline / Worker-busy fallback to on-device scanner for Free Fire (always flagged for review)
+      let out = !isBgmi ? await tryOnDevice() : null;
+      if (out && out.rows && out.rows.length) {
+        usedOnDevice = true;
+        nameSheet = out.nameSheet || null;
+        lobbySlots = out.lobbySlots || [];
+        RV = out.rows.map(r => {
+          const pk = (r.kills || []).slice(0, 4).map(v => Math.max(0, Math.round(+v || 0)));
           while (pk.length < 4) pk.push(0);
-          let pkSum = sumA(pk);
-          // Fix: if AI put total squad kills in r.kills while pk is [0,0,0,0], preserve r.kills instead of zeroing it!
-          if (pkSum === 0 && rawKills > 0 && rawKills <= _maxSqK) {
-            pk[0] = rawKills;
-            pkSum = rawKills;
-          }
-          // Flag suspiciously high player/squad kills (e.g. Damage misread as kills) so Review catches it
-          const badHigh = pk.some(k => k > _maxPlK) || pkSum > _maxSqK || rawKills > _maxSqK;
-          const kills = badHigh ? Math.min(pkSum || rawKills, _maxSqK) : pkSum;
-          const place = Math.max(1, Math.min(Math.max(25, S.teams.length), Math.round(+r.place || 1)));
-          const pn = Array.isArray(r.players) ? r.players.map(s => String(s || "").trim()).filter(Boolean).slice(0, 4) : [];
-          const slotNum = (+r.slot || 0);
-          const directTi = (slotNum >= 1 && slotNum <= S.teams.length) ? (slotNum - 1) : -1;
-          const suspZeroWin = (place === 1 && kills === 0);
-          return {
-            place,
-            pk,
-            players: pn.length ? pn.join(", ") : (r.team || (slotNum ? "Slot " + slotNum : "Unmatched")),
-            pn,
-            tag: String(r.team || "").trim(),
-            flag: (badHigh || suspZeroWin) ? 1 : 0,
-            kills,
-            ti: directTi
-          };
+          const ti = r.slot && r.slot <= S.teams.length ? r.slot - 1 : -1;
+          const ros = (ti >= 0 && S.ro && S.ro[S.teams[ti]]) || [];
+          return { place: r.place, pk, players: ros.length ? ros.join(", ") : (r.slot ? "Slot " + r.slot : "Unmatched"), pn: ros.slice(), tag: "", flag: 1, kills: sumA(pk), ti, info: "Offline scan — verify" };
         });
+      } else {
+        throw aiErr || new Error("Could not detect scoreboard rows. Make sure the result table is clearly visible, or use Manual scoring.");
       }
     }
 
@@ -7965,7 +8013,7 @@ async function readSS() {
   } finally {
     setTimeout(scanHide, 220);
   }
-  autoFinish();
+  // Never silently auto-apply scan results — always let host verify #1 Booyah & Kills in Review!
 }
 
 const POINTR_AI_WORKER = "https://pointr-ai.bb316730.workers.dev";
@@ -7977,12 +8025,12 @@ async function fileToResizedB64(file, maxSide) {
       const im = new Image();
       im.onerror = () => reject(new Error("Invalid image"));
       im.onload = () => {
-        const sc = Math.min(1, (maxSide || 1280) / Math.max(im.width, im.height));
+        const sc = Math.min(1, (maxSide || 1600) / Math.max(im.width, im.height));
         const c = document.createElement("canvas");
         c.width = Math.max(1, Math.round(im.width * sc));
         c.height = Math.max(1, Math.round(im.height * sc));
         c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
-        const url = c.toDataURL("image/jpeg", 0.80);
+        const url = c.toDataURL("image/jpeg", 0.88);
         resolve(url.split(",")[1] || "");
       };
       im.src = rdr.result;
@@ -8003,19 +8051,21 @@ async function aiWorkerScan(files, lobbyFiles) {
   const callBatch = async (promptText, batchFiles) => {
     const parts = [{ text: promptText }];
     for (let i = 0; i < batchFiles.length; i++) {
-      const b64 = await fileToResizedB64(batchFiles[i], 1280);
+      const b64 = await fileToResizedB64(batchFiles[i], 1600);
       if (b64) parts.push({ inline_data: { mime_type: "image/jpeg", data: b64 } });
     }
     const body = JSON.stringify({
       contents: [{ parts }],
-      generationConfig: { responseMimeType: "application/json" }
+      generationConfig: { responseMimeType: "application/json", temperature: 0 }
     });
+    // Try gemini-2.5-flash first for sharp Vision accuracy; auto-fallback to gemini-2.5-flash-lite if busy/unavailable
+    const models = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
     let res;
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let mi = 0; mi < models.length; mi++) {
       const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-      const tid = ctrl ? setTimeout(() => ctrl.abort(), 30000) : 0;
+      const tid = ctrl ? setTimeout(() => ctrl.abort(), 32000) : 0;
       try {
-        res = await fetch(POINTR_AI_WORKER + "?model=gemini-2.5-flash-lite", {
+        res = await fetch(POINTR_AI_WORKER + "?model=" + models[mi], {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body,
@@ -8024,15 +8074,16 @@ async function aiWorkerScan(files, lobbyFiles) {
       } catch (fe) {
         if (tid) clearTimeout(tid);
         if (fe && fe.name === "AbortError") {
-          if (attempt === 1) throw new Error("Scan timed out on slow network. Please try again.");
+          if (mi === models.length - 1) throw new Error("Scan timed out on slow network. Please try again.");
           continue;
         }
-        throw fe;
+        if (mi === models.length - 1) throw fe;
+        continue;
       } finally {
         if (tid) clearTimeout(tid);
       }
-      if (res.status !== 503) break;
-      await new Promise(r => setTimeout(r, 1800));
+      if (res && res.ok) break;
+      if (mi < models.length - 1) await new Promise(r => setTimeout(r, 600));
     }
     if (!res || !res.ok) throw new Error("Smart AI is busy right now. Try again in a moment.");
     const data = await res.json();
@@ -8049,7 +8100,7 @@ async function aiWorkerScan(files, lobbyFiles) {
   // Fast single-call path when total images <= 4 (cuts mobile scan time in half!)
   const lobbyMap = {};
   if (lobList.length && (endList.length + lobList.length <= 4)) {
-    const combinedPrompt = `You are given ${lobList.length} LOBBY screenshot(s) followed by ${endList.length} MATCH-END result screenshot(s) for ${gameName}. Match players from the lobby slots to the match-end placements. Return ONLY valid JSON: {"slots":[{"slot":1,"players":["IGN1","IGN2"]}],"rows":[{"place":1,"slot":1,"team":"exact team name or blank","players":["IGN1","IGN2","IGN3","IGN4"],"pk":[3,2,1,0],"kills":6}]}. Known teams & rosters: ${teamList}. CRITICAL: Read ONLY the KILLS/ELIMINATIONS column (small integers 0-15 per player). NEVER read Damage, Survival Time, or Total Points as kills. Extract EVERY visible placement row accurately.`;
+    const combinedPrompt = `You are given ${lobList.length} LOBBY screenshot(s) followed by ${endList.length} MATCH-END result screenshot(s) for ${gameName}. Match players from the lobby slots to the match-end placements. Return ONLY valid JSON: {"slots":[{"slot":1,"players":["IGN1","IGN2"]}],"rows":[{"place":1,"slot":0,"team":"exact matched team name or blank","players":["IGN1","IGN2","IGN3","IGN4"],"pk":[3,2,1,0],"kills":6}]}. Known teams & rosters: ${teamList}. RULES: (1) place=1 MUST be the exact BOOYAH/WWCD/#1 winner row. (2) Set "slot" ONLY to the lobby slot number where those exact players were seated; NEVER copy place into slot. (3) Set "team" ONLY if IGNs/tags clearly match a known team, else "". (4) Read ONLY KILLS/ELIMINATIONS (small integers 0-15 per player, kills = sum of pk). NEVER read Damage, Survival Time, Placement Points, or Total Points as kills.`;
     const parsed = await callBatch(combinedPrompt, lobList.concat(endList));
     const slots = Array.isArray(parsed && parsed.slots) ? parsed.slots : [];
     slots.forEach(s => {
@@ -8065,7 +8116,7 @@ async function aiWorkerScan(files, lobbyFiles) {
   // Multi-batch path for 5+ screenshots
   if (lobList.length) {
     try {
-      const lobPrompt = `Read these ${gameName} custom room LOBBY screenshot(s). Extract every visible team slot number (1-25) and the player IGNs seated in that slot. Return ONLY valid JSON: {"slots":[{"slot":1,"players":["IGN1","IGN2","IGN3","IGN4"]}]}. Ignore empty seats.`;
+      const lobPrompt = `Read these ${gameName} custom room LOBBY screenshot(s). Read ONLY the numbered team slot boxes (1-25) on the right seating grid and extract the player IGNs in each slot. Ignore the chat box on the bottom-left, room header, and spectator list. Return ONLY valid JSON: {"slots":[{"slot":1,"players":["IGN1","IGN2","IGN3","IGN4"]}]}. Ignore empty seats.`;
       for (let i = 0; i < lobList.length; i += 3) {
         const parsedLob = await callBatch(lobPrompt, lobList.slice(i, i + 3));
         const slots = Array.isArray(parsedLob && parsedLob.slots) ? parsedLob.slots : [];
@@ -8086,7 +8137,7 @@ async function aiWorkerScan(files, lobbyFiles) {
   const byP = {};
   for (let i = 0; i < endList.length; i += 4) {
     const batch = endList.slice(i, i + 4);
-    const prompt = `Read these ${gameName} match-end result screenshot(s). They may be full lobby scoreboards OR individual/cropped squad end screens (e.g. #1/12, #4/12). Return ONLY valid JSON: {"rows":[{"place":1,"slot":0,"team":"exact matched team name from known list or blank","players":["IGN1","IGN2","IGN3","IGN4"],"pk":[3,2,1,0],"kills":6}]}. Known teams & rosters: ${teamList}.${lobHint} Match each squad to its Slot/Team using player IGNs, clan tags, or lobby seating (even with stylized/Unicode fonts). CRITICAL: Read ONLY the KILLS/ELIMINATIONS column (small integers 0-15 per player). NEVER read Damage (100-4000), Survival Time, or Total Points as kills. If only squad total kills is shown, put it in kills and set pk to [kills,0,0,0]. Extract EVERY visible placement row accurately.`;
+    const prompt = `Read these ${gameName} match-end result screenshot(s). They may be full lobby scoreboards OR individual/cropped squad end screens (e.g. #1/12, #4/12). Return ONLY valid JSON: {"rows":[{"place":1,"slot":0,"team":"exact matched team name or blank","players":["IGN1","IGN2","IGN3","IGN4"],"pk":[3,2,1,0],"kills":6}]}. Known teams & rosters: ${teamList}.${lobHint} STRICT RULES: (1) place=1 MUST be the exact BOOYAH/WWCD/#1 Winner row; read each row's exact rank number. (2) Set "slot": 0 unless a lobby screenshot was provided or an explicit Lobby Slot number (separate from #1/#2 placement rank) is printed on screen — NEVER copy placement rank into slot! (3) Set "team" to an exact name from Known teams ONLY when player IGNs or clan tags clearly match; otherwise leave "team": "" (never guess!). (4) Read ONLY KILLS/ELIMINATIONS (small integers 0-15 per player; kills = exact sum of pk). NEVER read Damage (100-5000), Survival Time, Placement Points, or Total Points as kills. Extract EVERY visible placement row accurately.`;
     const parsed = await callBatch(prompt, batch);
     const rows = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.rows) ? parsed.rows : []);
     rows.forEach(r => {
@@ -8166,11 +8217,20 @@ function rv() {
     </div>`;
   }
 
+  const winLbl = S.game === "bgmi" ? "WWCD" : "BOOYAH";
+  const rvHdr = `<div class="row" style="gap:6px;padding:2px 2px 4px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)"><span style="width:46px;text-align:center">Rank</span><span style="width:46px;text-align:center">Kills</span><span class="grow">Team (verify before applying)</span></div>`;
   d.innerHTML = (RVIMG.length ? `<div class="row" style="overflow-x:auto">${RVIMG.map((u, i) => `<img src="${u}" alt="" onclick="zoomImg(${i})" style="width:72px;height:72px;object-fit:cover;border-radius:10px;cursor:zoom-in;flex:none">`).join("")}</div>` : "") +
-    (w.length ? `<div class="status-bar err">Check: ${esc(w.join(" · "))}</div>` : `<div class="status-bar ok">${I.check} All ${RV.length} squads verified and ready to apply.</div>`) +
-    chgHtml +
-    RV.map((r, i) => `<div class="row" style="gap:6px"><input class="n-in" style="width:46px" type="number" min="1" value="${r.place}" onchange="RV[${i}].place=Math.max(1,Math.round(+this.value||1));RV[${i}].flag=0;rv()"><input class="n-in" style="width:46px" type="number" min="0" value="${r.kills}" onchange="rvEditKills(${i},this.value)"><select class="grow" onchange="RV[${i}].ti=+this.value;rv()"><option value="-1">— pick or add new —</option>${S.teams.map((t, j) => { const ls = window.__lastLobbySlots || []; const absent = ls.length >= 2 && !ls.includes(j + 1); return { t, j, l: absent || !!(teamStat(t) && teamStat(t).st === "left") }; }).filter(x => x.j === r.ti || !tk.has(x.j)).sort((a, b) => Number(a.l) - Number(b.l) || a.j - b.j).map(x => `<option value="${x.j}" ${x.j === r.ti ? "selected" : ""}>${esc(x.t)}${x.l ? " (LEFT)" : ""}</option>`).join("")}</select>${r.ti < 0 ? `<button type="button" class="btn sm p" onclick="addNewSquadMidMatch(${i})">+ New</button>` : ""}</div>`).join("") +
-    `<button type="button" class="btn p full" style="margin-top:8px" onclick="applyRV()">Apply to Match ${S.cur + 1}</button>`;
+    (w.length ? `<div class="status-bar err">Verify before applying: ${esc(w.join(" · "))}</div>` : `<div class="status-bar ok">${I.check} ${RV.length} squads scanned — check #1 ${winLbl} & kills, then tap Apply.</div>`) +
+    chgHtml + rvHdr +
+    RV.map((r, i) => {
+      const pp = +S.pts[r.place - 1] || 0;
+      const kp = (+r.kills || 0) * (+S.kp || 1);
+      const tot = pp + kp;
+      const ignTxt = (r.pn && r.pn.length) ? r.pn.join(", ") : (r.players && r.players !== "Unmatched" ? r.players : "");
+      const warnRow = r.ti < 0 || r.flag;
+      return `<div style="padding:6px 0;border-bottom:1px solid var(--bd)"><div class="row" style="gap:6px"><input class="n-in" style="width:46px" type="number" min="1" aria-label="Rank" value="${r.place}" onchange="RV[${i}].place=Math.max(1,Math.round(+this.value||1));RV[${i}].flag=0;rv()"><input class="n-in" style="width:46px" type="number" min="0" aria-label="Kills" value="${r.kills}" onchange="rvEditKills(${i},this.value);rv()"><select class="grow" style="${warnRow ? "border-color:var(--p)" : ""}" onchange="RV[${i}].ti=+this.value;RV[${i}].flag=0;rv()"><option value="-1">— pick or add new —</option>${S.teams.map((t, j) => { const ls = window.__lastLobbySlots || []; const absent = ls.length >= 2 && !ls.includes(j + 1); return { t, j, l: absent || !!(teamStat(t) && teamStat(t).st === "left") }; }).filter(x => x.j === r.ti || !tk.has(x.j)).sort((a, b) => Number(a.l) - Number(b.l) || a.j - b.j).map(x => `<option value="${x.j}" ${x.j === r.ti ? "selected" : ""}>${esc(x.t)}${x.l ? " (LEFT)" : ""}</option>`).join("")}</select>${r.ti < 0 ? `<button type="button" class="btn sm p" onclick="addNewSquadMidMatch(${i})">+ New</button>` : ""}</div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;font-size:11px;color:var(--mu)"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.place === 1 ? `<b style="color:var(--p-hi)">★ ${winLbl}</b> · ` : ""}${ignTxt ? esc(ignTxt) : (r.info ? esc(r.info) : "Tap dropdown to confirm team")}</span><span style="flex:none;font-weight:700;color:var(--tx)">${pp}+${kp}=${tot} pts</span></div></div>`;
+    }).join("") +
+    `<button type="button" class="btn p full" style="margin-top:10px" onclick="applyRV()">Apply to Match ${S.cur + 1}</button>`;
 }
 
 function rvEditKills(i, val) {
@@ -8208,7 +8268,23 @@ async function applyRV(auto) {
     if (!(await uiConfirm("Replace Match " + (S.cur + 1) + "?", "Existing results for this match will be overwritten.", "Replace"))) return;
   }
   m.p = S.teams.map(() => 0); m.k = S.teams.map(() => 0);
-  RV.forEach(r => { if (r.ti >= 0) { m.p[r.ti] = r.place; m.k[r.ti] = r.kills; } });
+  S.ro = S.ro || {};
+  RV.forEach(r => {
+    if (r.ti >= 0) {
+      m.p[r.ti] = r.place;
+      m.k[r.ti] = r.kills;
+      const tn = S.teams[r.ti];
+      if (tn && Array.isArray(r.pn) && r.pn.length >= 2) {
+        const prev = Array.isArray(S.ro[tn]) ? S.ro[tn] : [];
+        const merged = [...prev];
+        r.pn.forEach(nm => {
+          const clean = String(nm || "").trim();
+          if (clean && !merged.some(x => sim(x, clean) >= 0.85)) merged.push(clean);
+        });
+        S.ro[tn] = merged.slice(0, 6);
+      }
+    }
+  });
   S.pm[S.cur] = RV.filter(r => r.ti >= 0).flatMap(r => {
     const teamName = S.teams[r.ti];
     const roster = (S.ro && S.ro[teamName]) || [];
@@ -10212,7 +10288,7 @@ function renderUploadMapper() {
     </div>
     <div class="um-stage-wrap">
       <div class="um-canvas-box"><canvas id="umCv" style="${z > 1 ? `max-height:none;width:${Math.round(z * 100)}%` : ""}"></canvas></div>
-      <div class="um-status">${tb === "podium" ? "Drag the gold box on the poster to move 1ST / 2ND / 3RD · v3.9" : "Tap any column or drag the gold dots to align · v3.9"}</div>
+      <div class="um-status">${tb === "podium" ? "Drag the gold box on the poster to move 1ST / 2ND / 3RD · v3.10" : "Tap any column or drag the gold dots to align · v3.10"}</div>
     </div>
     <div class="um-body">${bodyHtml}</div>
     <div class="um-tabs">
