@@ -4526,11 +4526,12 @@ async function fbPullState(forceApply) {
         _fbSuppressPush = true;
         Object.keys(S).forEach(k => delete S[k]);
         Object.assign(S, parsed);
+        try { if (typeof normalizeState === "function") normalizeState(); } catch (e) {}
+        try { if (S.lobs && S.lobs[S.li || 0]) lobLoad(S.lobs[S.li || 0]); } catch (e) {}
+        try { if (typeof lgRestore === "function") lgRestore(); } catch (e) {}
         LSset("pm1", JSON.stringify(S));
         LSset("pm_cloud_ts", String(cloudTs || Date.now()));
         _fbSuppressPush = false;
-        try { if (typeof normalizeState === "function") normalizeState(); } catch (e) {}
-        try { if (S.lobs && S.lobs[S.li || 0]) lobLoad(S.lobs[S.li || 0]); } catch (e) {}
         go();
         return true;
       }
@@ -5231,11 +5232,13 @@ function normalizeState() {
   if (!Array.isArray(S.teams) || !S.teams.length) S.teams = DEF.teams.slice();
   if (!Array.isArray(S.pts) || !S.pts.length) S.pts = DEF.pts.slice();
   if (typeof S.kp !== "number" || isNaN(S.kp)) S.kp = 1;
-  if (!Array.isArray(S.matches)) S.matches = [];
+  if (!Array.isArray(S.matches) || !S.matches.length) S.matches = [{ p: S.teams.map(() => 0), k: S.teams.map(() => 0) }];
   S.matches = S.matches.map(m => {
     if (!m || typeof m !== "object") return { p: S.teams.map(() => 0), k: S.teams.map(() => 0) };
     if (!Array.isArray(m.p)) m.p = S.teams.map(() => 0);
     if (!Array.isArray(m.k)) m.k = S.teams.map(() => 0);
+    while (m.p.length < S.teams.length) m.p.push(0);
+    while (m.k.length < S.teams.length) m.k.push(0);
     return m;
   });
   if (typeof S.cur !== "number" || S.cur < 0) S.cur = 0;
@@ -5249,7 +5252,15 @@ function normalizeState() {
     if (!Array.isArray(L.teams) || !L.teams.length) L.teams = S.teams.slice();
     if (!Array.isArray(L.pts) || !L.pts.length) L.pts = S.pts.slice();
     if (typeof L.kp !== "number" || isNaN(L.kp)) L.kp = S.kp;
-    if (!Array.isArray(L.matches)) L.matches = [];
+    if (!Array.isArray(L.matches) || !L.matches.length) L.matches = [{ p: L.teams.map(() => 0), k: L.teams.map(() => 0) }];
+    L.matches = L.matches.map(m => {
+      if (!m || typeof m !== "object") return { p: L.teams.map(() => 0), k: L.teams.map(() => 0) };
+      if (!Array.isArray(m.p)) m.p = L.teams.map(() => 0);
+      if (!Array.isArray(m.k)) m.k = L.teams.map(() => 0);
+      while (m.p.length < L.teams.length) m.p.push(0);
+      while (m.k.length < L.teams.length) m.k.push(0);
+      return m;
+    });
     return L;
   });
   if (typeof S.li !== "number" || isNaN(S.li) || S.li < 0 || S.li >= S.lobs.length) S.li = 0;
@@ -5266,6 +5277,7 @@ function normalizeState() {
   if (!S.drops || typeof S.drops !== "object") S.drops = {};
   if (!S.tStat || typeof S.tStat !== "object") S.tStat = {};
   if (!S.cr || typeof S.cr !== "object") S.cr = { on: false, th: 70, cu: false, carry: false, inc: false };
+  S.ps = S._psUser ? (S.ps || "lobby") : "lobby";
 }
 normalizeState();
 // Clean legacy untouched sample match so brand-new hosts never see a fake "Match 1 locked"
@@ -5278,7 +5290,7 @@ S.cal = Object.assign({}, CAL0, S.cal || {});
 S.tm = S.tm || "b"; S.fl = S.fl || [];
 S.lobs = S.lobs && S.lobs.length ? S.lobs : [{ name: "Lobby 1" }];
 S.li = S.li || 0; S.view = S.view || "lobby"; S.pt = S.pt || "table";
-S.pm = S.pm || {}; S.pe = S.pe || []; S.dw = S.dw || 0; S.mp = S.mp || ""; S.ps = S.ps || "all";
+S.pm = S.pm || {}; S.pe = S.pe || []; S.dw = S.dw || 0; S.mp = S.mp || ""; S.ps = S._psUser ? (S.ps || "lobby") : "lobby";
 S.mx = typeof S.mx === "number" ? S.mx : -1; S.cf = S.cf || 1; S.drops = S.drops || {}; S.ro = S.ro || {};
 S.cr = Object.assign({ on: false, th: 70, cu: false, carry: false, inc: false }, S.cr || {});
 S.dq = S.dq == null ? 2160 : S.dq; S.font = S.font || "auto";
@@ -5369,6 +5381,12 @@ let _saveTmr = 0;
 function saveDebounced() {
   if (_saveTmr) clearTimeout(_saveTmr);
   _saveTmr = setTimeout(() => { _saveTmr = 0; save(); }, 260);
+}
+if (typeof window !== "undefined" && !window.__pmFlushBound) {
+  window.__pmFlushBound = 1;
+  const _flush = () => { if (_saveTmr) { clearTimeout(_saveTmr); _saveTmr = 0; save(); } };
+  window.addEventListener("pagehide", _flush);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") _flush(); });
 }
 function peSet(k, v, rerenderUI) {
   PE()[k] = v;
@@ -5615,11 +5633,12 @@ function calc() {
   const r = S.teams.map((name, i) => {
     let m = 0, b = 0, k = 0, pp = 0, last = 99;
     MSEL().forEach(x => {
-      const p = +x.p[i] || 0;
-      if (p > 0) { m++; if (p === 1) b++; pp += +S.pts[p - 1] || 0; last = p; }
-      k += +x.k[i] || 0;
+      const p = +x.p[i] || 0, kv = +x.k[i] || 0;
+      if (p > 0 || kv > 0) m++;
+      if (p > 0) { if (p === 1) b++; pp += +S.pts[p - 1] || 0; last = p; }
+      k += kv;
     });
-    return { slot: i + 1, lg: LG[i], name, m, b, k: k * S.kp, pp, tot: pp + k * S.kp, last };
+    return { slot: i + 1, lg: LG[i], name, m, b, rawK: k, k: k * S.kp, pp, tot: pp + k * S.kp, last };
   });
   const tie = S.tie || "booyah";
   return r.sort((a, b) => {
@@ -5637,12 +5656,13 @@ function calcAll(ex) {
     if (li === ex) return;
     (L.teams || []).forEach((name, ti) => {
       const nk = String(name).trim().toLowerCase().replace(/\s+/g, " ");
-      if (!M[nk]) { M[nk] = { name, m: 0, b: 0, k: 0, pp: 0, last: 99 }; ord.push(nk); }
+      if (!M[nk]) { M[nk] = { name, m: 0, b: 0, rawK: 0, k: 0, pp: 0, last: 99 }; ord.push(nk); }
       const r = M[nk];
       L.matches.forEach(x => {
-        const p = +x.p[ti] || 0;
-        if (p > 0) { r.m++; if (p === 1) r.b++; r.pp += +L.pts[p - 1] || 0; r.last = p; }
-        r.k += (+x.k[ti] || 0) * L.kp;
+        const p = +x.p[ti] || 0, kv = +x.k[ti] || 0;
+        if (p > 0 || kv > 0) r.m++;
+        if (p > 0) { if (p === 1) r.b++; r.pp += +L.pts[p - 1] || 0; r.last = p; }
+        r.rawK += kv; r.k += kv * L.kp;
       });
     });
   });
@@ -5672,7 +5692,8 @@ async function loadDemoScrim() {
     1: [{n:"Nyx",t:"Obsidian Crew",k:6},{n:"Kaze",t:"Apex Vipers",k:4},{n:"Talon",t:"Vortex Five",k:4},{n:"Vex",t:"Solaris Gaming",k:5}],
     2: [{n:"Sable",t:"Vortex Five",k:7},{n:"Talon",t:"Vortex Five",k:5},{n:"Kaze",t:"Apex Vipers",k:4},{n:"Nyx",t:"Obsidian Crew",k:4}]
   };
-  save();
+  S.mx = -1; S.ro = {}; S.tStat = {}; S.slotConfirmed = true; S.mp = "";
+  lobStore(); save();
   tab = "out"; S.rm = "st";
   go();
   uiToast("Demo scrim loaded — explore Standings, Charts & Posters!");
@@ -6222,21 +6243,26 @@ function homeUI() {
 let matchUndo = null;
 function snapMatch() {
   const m = S.matches[S.cur];
-  matchUndo = { cur: S.cur, p: m.p.slice(), k: m.k.slice() };
+  const pmSnap = (S.pm && S.pm[S.cur]) ? JSON.parse(JSON.stringify(S.pm[S.cur])) : null;
+  matchUndo = { li: S.li, cur: S.cur, p: m.p.slice(), k: m.k.slice(), pm: pmSnap };
 }
 function undoMatchEdit() {
-  if (!matchUndo || matchUndo.cur !== S.cur) { uiToast("Nothing to undo for this match."); return; }
+  if (!matchUndo || matchUndo.cur !== S.cur || (matchUndo.li != null && matchUndo.li !== S.li)) { uiToast("Nothing to undo for this match."); return; }
   S.matches[S.cur].p = matchUndo.p.slice();
   S.matches[S.cur].k = matchUndo.k.slice();
+  S.pm = S.pm || {};
+  if (matchUndo.pm) S.pm[S.cur] = JSON.parse(JSON.stringify(matchUndo.pm));
+  else delete S.pm[S.cur];
   matchUndo = null;
-  save(); go();
+  lobStore(); save(); go();
   uiToast("Last edit undone.");
 }
 async function clearCurrentMatch() {
   if (!(await uiConfirm("Clear Match " + (S.cur + 1) + "?", "Reset all placements and kills in this match to zero?", "Clear"))) return;
   snapMatch();
   S.matches[S.cur] = { p: S.teams.map(() => 0), k: S.teams.map(() => 0) };
-  save(); go();
+  if (S.pm && typeof S.pm === "object") delete S.pm[S.cur];
+  lobStore(); save(); go();
   uiToast("Match " + (S.cur + 1) + " cleared.");
 }
 function findDupPlaces(m) {
@@ -6385,9 +6411,23 @@ async function delCurrentMatch() {
   if (S.matches.length <= 1) { uiToast("Keep at least one match."); return; }
   const ok = await uiConfirm("Delete Match " + (S.cur + 1) + "?", "This removes all placements and kills entered for this match.", "Delete Match");
   if (!ok) return;
-  S.matches.splice(S.cur, 1);
-  S.cur = Math.max(0, S.cur - 1);
-  save(); go();
+  const delIdx = S.cur;
+  S.matches.splice(delIdx, 1);
+  if (S.pm && typeof S.pm === "object") {
+    const nextPm = {};
+    Object.keys(S.pm).forEach(k => {
+      const ki = parseInt(k, 10);
+      if (isNaN(ki)) return;
+      if (ki < delIdx) nextPm[ki] = S.pm[k];
+      else if (ki > delIdx) nextPm[ki - 1] = S.pm[k];
+    });
+    S.pm = nextPm;
+  }
+  if (S.mx === delIdx) S.mx = -1;
+  else if (S.mx > delIdx) S.mx--;
+  matchUndo = null;
+  S.cur = Math.max(0, delIdx - 1);
+  lobStore(); save(); go();
 }
 
 /* =========================================================
@@ -6590,6 +6630,9 @@ function teamRename(i, newVal) {
   if (S.drops && oldName in S.drops) { S.drops[nm] = S.drops[oldName]; delete S.drops[oldName]; }
   if (S.ro && oldName in S.ro) { S.ro[nm] = S.ro[oldName]; delete S.ro[oldName]; }
   if (S.tStat && oldName in S.tStat) { S.tStat[nm] = S.tStat[oldName]; delete S.tStat[oldName]; }
+  if (typeof LBM === "object" && LBM && oldName in LBM) { LBM[nm] = LBM[oldName]; delete LBM[oldName]; }
+  Object.values(S.pm || {}).forEach(rows => { if (Array.isArray(rows)) rows.forEach(r => { if (r && r.t === oldName) r.t = nm; }); });
+  (S.pe || []).forEach(r => { if (r && r.t === oldName) r.t = nm; });
   lobStore(); save();
   uiToast("Renamed to " + nm);
 }
@@ -6615,7 +6658,11 @@ async function teamDelAt(i) {
   if (S.drops) delete S.drops[nm];
   if (S.ro) delete S.ro[nm];
   if (S.tStat) delete S.tStat[nm];
-  lobStore(); save(); go();
+  if (typeof LBM === "object" && LBM) delete LBM[nm];
+  Object.keys(S.pm || {}).forEach(k => {
+    if (Array.isArray(S.pm[k])) S.pm[k] = S.pm[k].filter(r => !r || r.t !== nm);
+  });
+  lobStore(); save(); lgRestore(); go();
   uiToast("Removed " + nm);
 }
 function teamMove(i, dir) {
@@ -6988,6 +7035,7 @@ async function addNewSquadMidMatch(rvIdx) {
   const ok = await uiConfirm("Confirm New " + noun + "?", `Add "${clean}" to this lobby and mark as NEW · M${S.cur + 1}?`, "Confirm & Add");
   if (!ok) return;
   S.teams.push(clean);
+  if (S.pts.length < S.teams.length) S.pts.push(0);
   S.matches.forEach(m => { m.p.push(0); m.k.push(0); });
   S.tStat = S.tStat || {};
   S.tStat[clean] = { st: "new", m: S.cur + 1 };
@@ -7030,7 +7078,7 @@ function setLobbyMode(m) {
   const prevMode = S.mode || "squad";
   S.mode = m;
   const hasScored = (S.matches || []).some(mx => (mx.p || []).some(v => +v > 0) || (mx.k || []).some(v => +v > 0));
-  const isDefaultNames = (S.teams || []).every(t => /^(Team|Player|Duo)\s+\d+$/i.test(String(t || "").trim()));
+  const isDefaultNames = (S.teams || []).every(t => /^(Team|Squad|Player|Duo|Slot)\s+\d+$/i.test(String(t || "").trim()));
   if (!hasScored && isDefaultNames) {
     const cnt = defaultSlotsFor(S.game || "ff", m);
     const noun = slotNoun(m);
@@ -7073,6 +7121,8 @@ function lobLoad(L) {
   S.topN = +L.topN || 0;
   if (L.cr && typeof L.cr === "object") S.cr = JSON.parse(JSON.stringify(L.cr));
   if (L.game) S.game = L.game;
+  S.mx = -1;
+  if (typeof matchUndo !== "undefined") matchUndo = null;
   if (typeof normalizeState === "function") normalizeState();
 }
 function lobSwitch(i) { lobStore(); S.li = i; lobLoad(S.lobs[i]); RV = []; save(); lgRestore(); go(); }
@@ -7132,28 +7182,33 @@ function openMergeLobbiesModal() {
     const name = (ov.querySelector("#mgName").value || "").trim();
     if (!name) { uiToast("Enter a merged event name first."); ov.querySelector("#mgName").focus(); return; }
     const teamList = [], teamMap = {};
-    const mergedMatches = [];
+    const mergedMatches = [], mergedPm = {}, mergedRo = {}, mergedLbm = {};
     idxs.forEach(li => {
       const L = S.lobs[li]; if (!L) return;
       (L.teams || []).forEach(nm => {
         const key = String(nm).trim().toLowerCase();
         if (!(key in teamMap)) { teamMap[key] = teamList.length; teamList.push(nm); }
+        const canon = teamList[teamMap[key]];
+        if (L.ro && Array.isArray(L.ro[nm]) && !mergedRo[canon]) mergedRo[canon] = L.ro[nm].slice();
+        if (L.lbm && L.lbm[nm] && !mergedLbm[canon]) mergedLbm[canon] = L.lbm[nm];
       });
     });
     idxs.forEach(li => {
       const L = S.lobs[li]; if (!L) return;
-      (L.matches || []).forEach(m => {
-        if (!(m.p || []).some(v => +v > 0)) return;
+      (L.matches || []).forEach((m, mi) => {
+        if (!(m.p || []).some(v => +v > 0) && !(m.k || []).some(v => +v > 0)) return;
         const np = teamList.map(() => 0), nk = teamList.map(() => 0);
         (L.teams || []).forEach((nm, ti) => {
           const gi = teamMap[String(nm).trim().toLowerCase()];
           if (gi >= 0) { np[gi] = +m.p[ti] || 0; nk[gi] = +m.k[ti] || 0; }
         });
+        const newIdx = mergedMatches.length;
         mergedMatches.push({ p: np, k: nk });
+        if (L.pm && L.pm[mi]) mergedPm[newIdx] = JSON.parse(JSON.stringify(L.pm[mi]));
       });
     });
     if (!mergedMatches.length) mergedMatches.push({ p: teamList.map(() => 0), k: teamList.map(() => 0) });
-    S.lobs.unshift({ name, kind: "Finals", createdAt: Date.now(), mode: S.mode || "squad", game: S.game || "ff", teams: teamList, pts: S.pts.slice(), kp: S.kp, matches: mergedMatches, cur: 0, pm: {}, lbm: {}, ro: {}, slotConfirmed: true, tStat: {} });
+    S.lobs.unshift({ name, kind: "Finals", createdAt: Date.now(), mode: S.mode || "squad", game: S.game || "ff", teams: teamList, pts: S.pts.slice(), kp: S.kp, matches: mergedMatches, cur: 0, pm: mergedPm, lbm: mergedLbm, ro: mergedRo, slotConfirmed: true, tStat: {} });
     S.li = 0; S.view = "lobby"; lobLoad(S.lobs[0]); RV = []; save(); lgRestore(); close(); go();
     uiToast(`Merged ${idxs.length} lobbies into "${name}" (${teamList.length} teams).`);
   };
@@ -7556,7 +7611,8 @@ async function bkImport(el) {
     const s = JSON.parse(d.pm1);
     if (!Array.isArray(s.teams) || !Array.isArray(s.matches)) throw new Error("Backup file is damaged.");
     if (!(await uiConfirm("Restore Backup?", `Replaces current app data with ${s.teams.length} teams and ${s.matches.length} match(es).`, "Restore"))) return;
-    Object.keys(d).forEach(k => { if (/^(pm|ffRoster$)/.test(k) && !BK_SKIP.includes(k)) LSset(k, d[k]); });
+    if (!LSset("pm1", d.pm1)) throw new Error("Storage full — clear old images/templates and retry restore.");
+    Object.keys(d).forEach(k => { if (k !== "pm1" && /^(pm|ffRoster$)/.test(k) && !BK_SKIP.includes(k)) LSset(k, d[k]); });
     location.reload();
   } catch (e) { uiToast("Restore failed: " + e.message); } finally { el.value = ""; }
 }
@@ -7577,7 +7633,8 @@ function setTeams(n) {
   while (S.pts.length < n.length) S.pts.push(0);
   S.pts = S.pts.slice(0, n.length);
   S.matches = [{ p: n.map(() => 0), k: n.map(() => 0) }];
-  S.cur = 0; save(); lgRestore(); go();
+  S.pm = {}; S.ro = {}; S.slotConfirmed = true;
+  S.cur = 0; lobStore(); save(); lgRestore(); go();
 }
 async function imp() {
   const st = document.getElementById("ist"), txt = document.getElementById("sl").value.trim(), f = document.getElementById("sf").files[0];
@@ -7599,8 +7656,7 @@ async function imp() {
     scanHide();
   }
   if (!rawText) { st.textContent = "Could not read text from image. Paste the text list instead."; return false; }
-  let names = rawText.split(/\n/).map(l => l.replace(/^[^\w\p{L}]*\d+\s*[.)\-:]*\s*/u, "").trim()).filter(Boolean);
-  names = names.map(x => String(x).replace(/^\s*\d+\s*[.)\-:]*\s*/, "").trim()).filter(Boolean).slice(0, 30);
+  let names = parseSlotListText(rawText).slice(0, 30);
   if (names.length < 2) { st.textContent = "Found fewer than 2 teams."; uiToast("Found fewer than 2 teams."); return false; }
   if (S.matches.some(m => m.p.some(v => +v > 0) || m.k.some(v => +v > 0))) {
     if (!(await uiConfirm("Replace Teams?", "Importing a new slot list resets current match results.", "Import"))) return false;
@@ -7696,20 +7752,35 @@ function spKnown() {
   return Object.keys(LBM).length || Object.keys(S.ro || {}).length || r;
 }
 function spOn() { const c = document.getElementById("spr"); return !!(c && c.checked); }
+function cleanSlotLine(rawLine) {
+  let s = String(rawLine || "").trim();
+  if (!s) return "";
+  // Strip WhatsApp code blocks, inline backticks, bold/italic/strike wrappers & keycap digits
+  s = s.replace(/`+/g, " ").replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
+  s = s.replace(/^[*_~•▪▸➤➔»|⚡🔹🔸▪️▫️]+\s*/, "").replace(/\s*[*_~]+$/, "").trim();
+  s = s.replace(/^(?:[0-9]\uFE0F?\u20E3\s*)+/, "").trim();
+  // Strip repeated/spaced slot prefixes like "01 0 1 - ", "02 0 2 -", "Slot 03:", "#04."
+  for (let pass = 0; pass < 3; pass++) {
+    const prev = s;
+    s = s.replace(/^(?:slot\s*)?#?\s*\d\s*\d?\s*[\).:\-–—|]+\s*/i, "");
+    s = s.replace(/^(?:slot\s*)?#?\s*\d{1,2}\s+(?=\S)/i, "");
+    s = s.replace(/^[*_~`\-–—:|]+\s*/, "").trim();
+    if (s === prev) break;
+  }
+  // Ignore pure divider or WhatsApp header lines
+  if (!s || /^[\-=_.*~#\s]+$/.test(s) || /^(slot\s*list|slots?|teams?\s*list)$/i.test(s)) return "";
+  return s;
+}
 function parseSlotListText(raw) {
-  return String(raw || "").split(/\r?\n/).map(line => {
-    let s = line.trim();
-    s = s.replace(/^(?:slot\s*)?#?\d+\s*[\).:\-–—]+\s*/i, "");
-    s = s.replace(/^\d{1,2}\s+(?=[A-Za-z@#\[])/, "");
-    return s.trim();
-  }).filter(Boolean);
+  return String(raw || "").split(/\r?\n/).map(cleanSlotLine).filter(Boolean);
 }
 
 function openSlotListGate(fromScan) {
   const noun = slotNoun(S.mode || "squad");
   const modeTxt = modeLabel(S.mode || "squad");
-  const isDefaultSlots = S.teams.every(t => /^(Team|Player|Duo)\s+\d+$/i.test(t.trim()));
-  const initVal = isDefaultSlots ? "" : S.teams.map((t, i) => `${two(i + 1)} ${t}`).join("\n");
+  const cleanedExisting = (S.teams || []).map(cleanSlotLine);
+  const isDefaultSlots = !cleanedExisting.length || cleanedExisting.every(t => !t || /^(Team|Squad|Player|Duo|Slot)\s+\d+$/i.test(t.trim()));
+  const initVal = isDefaultSlots ? "" : cleanedExisting.map((t, i) => `${two(i + 1)} ${t}`).join("\n");
   const ov = document.createElement("div");
   ov.className = "modal-bg";
   ov.innerHTML = `<div class="modal-card" onclick="event.stopPropagation()">
@@ -8449,8 +8520,12 @@ function autoFinish() {
 function rvUndo() {
   const u = window.__undo; if (!u) return;
   rvClose();
-  S.matches[u.cur] = JSON.parse(u.m); S.ro = JSON.parse(u.ro); S.pm = JSON.parse(u.pm); RV = JSON.parse(u.rv);
-  S.cur = u.cur; window.__undo = null; save(); tab = "match"; go(); rv();
+  try {
+    if (u.cur >= 0 && u.cur < S.matches.length) S.matches[u.cur] = JSON.parse(u.m);
+    S.ro = JSON.parse(u.ro); S.pm = JSON.parse(u.pm); RV = JSON.parse(u.rv);
+    S.cur = Math.max(0, Math.min(S.matches.length - 1, u.cur | 0));
+  } catch (e) {}
+  window.__undo = null; lobStore(); save(); tab = "match"; go(); rv();
 }
 function rv() {
   const d = document.getElementById("rv"), fb = document.getElementById("fxbox");
@@ -8484,7 +8559,7 @@ function rv() {
     chgHtml + rvHdr +
     RV.map((r, i) => {
       const pp = +S.pts[r.place - 1] || 0;
-      const kp = (+r.kills || 0) * (+S.kp || 1);
+      const kp = (+r.kills || 0) * (typeof S.kp === "number" && !isNaN(S.kp) ? S.kp : 1);
       const tot = pp + kp;
       const ignTxt = (r.pn && r.pn.length) ? r.pn.join(", ") : (r.players && r.players !== "Unmatched" ? r.players : "");
       const warnRow = r.ti < 0 || r.flag;
@@ -8632,21 +8707,44 @@ function clrPh() { LSdel("pmph"); PHI = null; uiToast("MVP photo cleared."); }
 
 function plAll() {
   lobStore();
-  const M = {}, src = S.ps === "lobby" ? [S.lobs[S.li]] : S.lobs, w = +S.dw || 0;
+  const M = {};
+  const scopeAll = (S.ps === "all") || (!S.ps && S.view === "all");
+  const curLob = S.lobs[S.li];
+  const src = (scopeAll ? S.lobs : (curLob ? [curLob] : [])).filter(Boolean);
+  const singleMatchIdx = (!scopeAll && typeof S.mx === "number" && S.mx >= 0) ? S.mx : -1;
+  const w = +S.dw || 0;
   const add = (n, t, k, m, d) => {
-    if (!n) return;
-    const key = (n + "|" + t).toLowerCase(), r = M[key] || (M[key] = { n, t, k: 0, m: 0, d: 0 });
+    const cn = String(n || "").trim();
+    if (!cn) return;
+    const ct = String(t || "").trim();
+    const key = (cn + "|" + ct).toLowerCase();
+    const r = M[key] || (M[key] = { n: cn, t: ct, k: 0, m: 0, d: 0 });
     r.k += k; r.m += m; r.d += d;
   };
   src.forEach(L => {
     const pm = L.pm || {};
     (L.matches || []).forEach((mx, mi) => {
+      if (singleMatchIdx >= 0 && mi !== singleMatchIdx) return;
+      const matchHasScores = (mx.p || []).some(v => +v > 0) || (mx.k || []).some(v => +v > 0);
+      if (!matchHasScores) return;
       const rawSaved = pm[mi];
       const savedRows = Array.isArray(rawSaved)
         ? rawSaved
         : (rawSaved && typeof rawSaved === "object" ? Object.entries(rawSaved).map(([n, v]) => ({ n, t: (v && v.t) || "", k: (v && +v.k) || 0, d: (v && +v.d) || 0 })) : []);
       if (savedRows.length) {
-        savedRows.forEach(p => add(p.n, p.t, +p.k || 0, 1, +p.d || 0));
+        // Deduplicate per match so a player scanned across multiple screenshots of the same match counts as 1 match
+        const perMatch = {};
+        savedRows.forEach(p => {
+          const cn = String(p.n || "").trim();
+          if (!cn) return;
+          const ct = String(p.t || "").trim();
+          const mk = (cn + "|" + ct).toLowerCase();
+          const prev = perMatch[mk];
+          const pk = +p.k || 0, pd = +p.d || 0;
+          if (!prev) perMatch[mk] = { n: cn, t: ct, k: pk, d: pd };
+          else { prev.k = Math.max(prev.k, pk); prev.d = Math.max(prev.d, pd); }
+        });
+        Object.values(perMatch).forEach(p => add(p.n, p.t, p.k, 1, p.d));
       } else if ((mx.p || []).some(v => +v > 0) || (mx.k || []).some(v => +v > 0)) {
         // Auto-fetch fraggers from match kills if player-level breakdown wasn't scanned
         (L.teams || []).forEach((tName, ti) => {
@@ -8660,7 +8758,8 @@ function plAll() {
       }
     });
   });
-  (S.pe || []).forEach(p => add(p.n, p.t, +p.k || 0, +p.m || 1, +p.d || 0));
+  const curLobName = (curLob && curLob.name) || "";
+  (S.pe || []).forEach(p => { if (scopeAll || !p.lob || p.lob === curLobName) add(p.n, p.t, +p.k || 0, +p.m || 1, +p.d || 0); });
   return Object.values(M).map(r => ({ ...r, sc: r.k + r.d / 100 * w })).sort((a, b) => b.sc - a.sc || b.k - a.k || b.d - a.d || a.m - b.m);
 }
 async function renamePlayerIgn(oldName, teamName) {
@@ -8677,7 +8776,7 @@ function plAdd() {
   const g = i => document.getElementById(i), n = g("pln").value.trim();
   if (!n) { uiToast("Enter a player name."); return; }
   S.pe = S.pe || [];
-  S.pe.push({ n, t: g("plt").value, k: +g("plk").value || 0, m: +g("plm").value || 1, d: +g("pld").value || 0 });
+  S.pe.push({ n, t: g("plt").value, k: Math.max(0, +g("plk").value || 0), m: Math.max(1, +g("plm").value || 1), d: Math.max(0, +g("pld").value || 0), lob: (S.lobs && S.lobs[S.li] && S.lobs[S.li].name) || "" });
   save(); go(); uiToast("Player added.");
 }
 
@@ -8690,7 +8789,7 @@ function plUI() {
   return `<div class="card">
       <div class="card-title"><span class="ct-l">${I.medal} Player Stats &amp; MVP</span></div>
       <label class="flab">Count players from</label>
-      <select onchange="S.ps=this.value;save();go()"><option value="all" ${S.ps !== "lobby" ? "selected" : ""}>All lobbies</option><option value="lobby" ${S.ps === "lobby" ? "selected" : ""}>This lobby only</option></select>
+      <select onchange="S.ps=this.value;S._psUser=1;save();go()"><option value="lobby" ${S.ps !== "all" ? "selected" : ""}>This lobby only</option><option value="all" ${S.ps === "all" ? "selected" : ""}>All lobbies</option></select>
       <label class="flab">Damage weight (pts per 100 dmg; 0 = kills only)</label>
       <input class="mono" type="number" step="0.1" value="${S.dw || 0}" onchange="S.dw=+this.value;save();go()">
       <label class="flab">Featured MVP Card Player</label>
@@ -9615,6 +9714,7 @@ function bindProEditorCanvas() {
     dragMode = null;
   };
 
+  if (window._edClean) { try { window._edClean(); } catch (e) {} }
   cv.addEventListener("mousedown", onDown);
   window.addEventListener("mousemove", onMove);
   window.addEventListener("mouseup", onUp);
@@ -9676,8 +9776,17 @@ function edEnsureMatch() {
 }
 function edSetTeamName(i, val) {
   if (i < 0 || i >= S.teams.length) return;
-  S.teams[i] = val;
-  lobStore();
+  const oldName = S.teams[i];
+  const nm = String(val || "").trim();
+  if (!nm || nm === oldName) return;
+  S.teams[i] = nm;
+  if (S.drops && oldName in S.drops) { S.drops[nm] = S.drops[oldName]; delete S.drops[oldName]; }
+  if (S.ro && oldName in S.ro) { S.ro[nm] = S.ro[oldName]; delete S.ro[oldName]; }
+  if (S.tStat && oldName in S.tStat) { S.tStat[nm] = S.tStat[oldName]; delete S.tStat[oldName]; }
+  if (typeof LBM === "object" && LBM && oldName in LBM) { LBM[nm] = LBM[oldName]; delete LBM[oldName]; }
+  Object.values(S.pm || {}).forEach(rows => { if (Array.isArray(rows)) rows.forEach(r => { if (r && r.t === oldName) r.t = nm; }); });
+  (S.pe || []).forEach(r => { if (r && r.t === oldName) r.t = nm; });
+  lobStore(); save();
   edRedraw();
 }
 function edSetTeamScore(i, field, val) {
@@ -10899,7 +11008,7 @@ function renderUploadMapper() {
     </div>
     <div class="um-stage-wrap">
       <div class="um-canvas-box"><canvas id="umCv" style="${z > 1 ? `max-height:none;width:${Math.round(z * 100)}%` : ""}"></canvas></div>
-      <div class="um-status">${tb === "podium" ? "Drag the gold box on the poster to move 1ST / 2ND / 3RD · v3.17" : "Tap any column or drag the gold dots to align · v3.17"}</div>
+      <div class="um-status">${tb === "podium" ? "Drag the gold box on the poster to move 1ST / 2ND / 3RD · v3.23" : "Tap any column or drag the gold dots to align · v3.23"}</div>
     </div>
     <div class="um-body">${bodyHtml}</div>
     <div class="um-tabs">
@@ -11924,7 +12033,7 @@ function drawPosterFooter(x, T, W, H) {
     }
   } else {
     // Custom footer promo note OR clean broadcast telemetry pill when no socials entered
-    const metaStr = customNote || (pm.modeUpper + "  ·  " + pm.killLab + " " + (S.kp || 1) + " PT");
+    const metaStr = customNote || (pm.modeUpper + "  ·  " + pm.killLab + " " + (typeof S.kp === "number" && !isNaN(S.kp) ? S.kp : 1) + " PT");
     let mFs = Math.round(19 * fSc);
     x.font = "800 " + mFs + "px " + FF;
     while (x.measureText(metaStr).width > availRightW && mFs > 13) { mFs -= 1; x.font = "800 " + mFs + "px " + FF; }
@@ -12488,8 +12597,9 @@ function osMvpL(x, T, W, H) {
   const P = plAll();
   let mvp = P[0];
   if (S.mp) { const q = P.find(z => z.n + "|" + z.t === S.mp); if (q) mvp = q; }
+  const playedCnt = (S.matches || []).filter(mx => (mx.p || []).some(v => +v > 0) || (mx.k || []).some(v => +v > 0)).length || 1;
   if (!mvp && rows.length) {
-    mvp = { n: rows[0].name, t: rows[0].name, k: rows[0].k, m: rows[0].m || S.matches.length || 1 };
+    mvp = { n: rows[0].name, t: rows[0].name, k: rows[0].rawK != null ? rows[0].rawK : rows[0].k, m: rows[0].m || playedCnt };
   }
 
   // Subtle dark broadcast vignette for realistic depth & high readability
@@ -12650,14 +12760,13 @@ function osMvpL(x, T, W, H) {
     }
 
     let textX = xTeam + 20;
-    if (r.lg) {
+    if (r.lg && r.lg.complete && r.lg.naturalWidth > 0) {
+      x.save();
       try {
-        x.save();
         x.beginPath(); x.roundRect(textX, ry + 13, 42, 42, 8); x.clip();
         x.drawImage(r.lg, textX, ry + 13, 42, 42);
-        x.restore();
         textX += 52;
-      } catch (_) {}
+      } catch (_) {} finally { x.restore(); }
     }
     const maxNameW = (xTeam + colTeamW - 18) - textX;
     let tNm = String(r.name || "—").toUpperCase();
@@ -12772,7 +12881,7 @@ function osMvpL(x, T, W, H) {
   const autoName = mvp ? String(mvp.n || "—") : "—";
   const autoTeam = mvp ? String(mvp.t || "—") : "—";
   const autoKills = mvp ? String(mvp.k || 0) : "0";
-  const autoMatches = mvp ? String(mvp.m || S.matches.length || 1) : "1";
+  const autoMatches = mvp ? String(mvp.m || playedCnt) : "1";
   const mvpStats = [
     { lbl: valOr("lbl1", "PLAYER").toUpperCase(),    val: ((oe.mvpName || "").trim() || autoName).toUpperCase() },
     { lbl: valOr("lbl2", "TEAM").toUpperCase(),      val: ((oe.mvpTeam || "").trim() || autoTeam).toUpperCase() },
@@ -14017,7 +14126,7 @@ async function vidExport() {
    BATCH "SCAN ALL MATCHES" ENGINE (AI Verified)
    ========================================================= */
 function openBatchScanModal() {
-  if (!S.slotConfirmed && S.teams.every((t, i) => /^(Team|Squad|Duo|Player)\s+\d+$/i.test(t))) {
+  if (!S.slotConfirmed && S.teams.every((t, i) => /^(Team|Squad|Duo|Player|Slot)\s+\d+$/i.test(String(t || "").trim()))) {
     openSlotListGate(() => openBatchScanModal());
     return;
   }
@@ -14069,10 +14178,40 @@ function openBatchScanModal() {
         if (out && out.rows && out.rows.length) {
           const m = S.matches[job.mi];
           m.p = S.teams.map(() => 0); m.k = S.teams.map(() => 0);
+          S.pm = S.pm || {};
+          const pmRows = [];
+          const usedTi = new Set();
           out.rows.forEach(r => {
-            const ti = r.slot && r.slot <= S.teams.length ? r.slot - 1 : -1;
-            if (ti >= 0) { m.p[ti] = r.place; m.k[ti] = sumA(r.kills); }
+            let ti = (r.slot && r.slot >= 1 && r.slot <= S.teams.length) ? (r.slot - 1) : -1;
+            if ((ti < 0 || usedTi.has(ti)) && r.tag) {
+              let bestI = -1, bestS = 0.55;
+              S.teams.forEach((t, idx) => {
+                if (usedTi.has(idx)) return;
+                const sc = sim(r.tag, t);
+                if (sc > bestS) { bestS = sc; bestI = idx; }
+              });
+              if (bestI >= 0) ti = bestI;
+            }
+            if (ti >= 0) {
+              usedTi.add(ti);
+              const totK = Array.isArray(r.kills) ? sumA(r.kills) : (+r.kills || 0);
+              m.p[ti] = +r.place || 0;
+              m.k[ti] = totK;
+              const tName = S.teams[ti];
+              const pNames = Array.isArray(r.players) ? r.players : (Array.isArray(r.pn) ? r.pn : []);
+              const pKills = Array.isArray(r.kills) ? r.kills : (Array.isArray(r.pk) ? r.pk : []);
+              if (pNames.length) {
+                pNames.forEach((pn, pi) => {
+                  const cleanPn = String(pn || "").trim();
+                  if (cleanPn) pmRows.push({ n: cleanPn, t: tName, k: +pKills[pi] || 0 });
+                });
+              } else if (totK > 0) {
+                pmRows.push({ n: tName, t: tName, k: totK });
+              }
+            }
           });
+          if (pmRows.length) S.pm[job.mi] = pmRows; else delete S.pm[job.mi];
+          S.cur = job.mi;
         }
       } catch (e) { errs++; }
       done++;
@@ -14258,21 +14397,19 @@ function regApplyEntryToLobby(entry) {
   const { R } = ensureRegCfg();
   const noun = slotNoun(S.mode || "squad");
   const startAt = Math.max(0, +R.reserved || 0);
-  let idx = S.teams.findIndex((t, i) => i >= startAt && new RegExp("^" + noun + "\\s+\\d+$", "i").test(String(t).trim()));
-  if (idx < 0) idx = S.teams.findIndex(t => new RegExp("^" + noun + "\\s+\\d+$", "i").test(String(t).trim()));
+  const isDefSlot = t => /^(Team|Squad|Duo|Player|Slot)\s+\d+$/i.test(String(t || "").trim());
+  let idx = S.teams.findIndex((t, i) => i >= startAt && isDefSlot(t));
+  if (idx < 0) idx = S.teams.findIndex(isDefSlot);
   const existingIdx = S.teams.findIndex(t => t.toLowerCase() === entry.team.toLowerCase());
   if (existingIdx >= 0) idx = existingIdx;
   else if (idx >= 0) S.teams[idx] = entry.team;
-  else { S.teams.push(entry.team); S.matches.forEach(m => { m.p.push(0); m.k.push(0); }); idx = S.teams.length - 1; }
+  else { S.teams.push(entry.team); if (S.pts.length < S.teams.length) S.pts.push(0); S.matches.forEach(m => { m.p.push(0); m.k.push(0); }); idx = S.teams.length - 1; }
   if (entry.igns && entry.igns.length) { if (!S.ro) S.ro = {}; S.ro[entry.team] = entry.igns.slice(0, 5); }
   if (entry.drop) { if (!S.drops) S.drops = {}; S.drops[entry.team] = entry.drop; }
   if (entry.logo) {
     try {
-      if (typeof LG === "object" && LG) {
-        const im = new Image(); im.src = entry.logo;
-        LG[entry.team.toLowerCase()] = im;
-      }
-      if (typeof S.lgs === "object") S.lgs[entry.team.toLowerCase()] = entry.logo;
+      if (typeof LBM === "object" && LBM) LBM[entry.team] = entry.logo;
+      if (typeof lgRestore === "function") lgRestore();
     } catch (e) {}
   }
   S.slotConfirmed = true;
@@ -16524,7 +16661,7 @@ window.ffScan = async function(rs, ls, onStep) {
     const eConsensus = base.e.map((e, j) => {
       const vals = [p1?.e[j]?.kills, p2?.e[j]?.kills, p3?.e[j]?.kills].filter(v => v != null);
       vals.sort((a, b) => a - b);
-      const med = vals.length === 3 ? vals[1] : (vals[0] || 0);
+      const med = vals.length === 3 ? vals[1] : (vals.length === 2 ? (vals[0] === 0 ? vals[1] : (p1?.e[j]?.kills ?? vals[0])) : (vals[0] || 0));
       return { ...e, kills: med };
     });
     const agreed = p1 && p2 && p3 && p1.e.length === p2.e.length && p2.e.length === p3.e.length;
@@ -16533,6 +16670,7 @@ window.ffScan = async function(rs, ls, onStep) {
 
   const pairs = [];
   bl.forEach((b, i) => {
+    if (!b.e || !b.e.length) return;
     for (const s in R) {
       const free = R[s].slice();
       let sum = 0;
