@@ -4079,7 +4079,7 @@ body:has(.modal-bg, #peSheet.open, .pro-ed-sheet.open, #pointrIntro:not(.out)) #
 
 
 
-/* Quick-Edit Poster Dock & Match Scope Pills (v3.29) */
+/* Quick-Edit Poster Dock & Match Scope Pills (v3.30) */
 .qe-dock{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:0 0 10px}
 .qe-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 3px;border-radius:12px;border:1px solid var(--bd);background:var(--bg2);color:var(--tx);font-size:10.5px;font-weight:800;cursor:pointer;transition:transform .12s,border-color .15s,background .15s;-webkit-tap-highlight-color:transparent}
 .qe-btn svg{width:16px;height:16px;flex-shrink:0;opacity:.92}
@@ -4093,7 +4093,7 @@ body:has(.modal-bg, #peSheet.open, .pro-ed-sheet.open, #pointrIntro:not(.out)) #
 .qe-av{width:38px;height:38px;border-radius:10px;background:var(--bg3,rgba(255,255,255,.06));border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12.5px;color:var(--ac);overflow:hidden;flex-shrink:0}
 .qe-av img{width:100%;height:100%;object-fit:cover;display:block}
 
-/* Ultra-Smooth 60fps Native-Feel Motion System (v3.29) */
+/* Ultra-Smooth 60fps Native-Feel Motion System (v3.30) */
 @keyframes pmBgIn{from{opacity:0}to{opacity:1}}
 @keyframes pmSheetUp{from{opacity:0;transform:translate3d(0,22px,0) scale(.985)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
 @keyframes pmPageGlide{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
@@ -4113,7 +4113,7 @@ body:has(.modal-bg, #peSheet.open, .pro-ed-sheet.open, #pointrIntro:not(.out)) #
   .btn,.btn-hero,.home-act-btn,.pt-card,.mc,.qe-btn,.qe-pill,.um-chip,.cert-rk-btn{transition:none !important}
 }
 
-/* Highlighted + New Lobby CTA (v3.29) */
+/* Highlighted + New Lobby CTA (v3.30) */
 .lob-pill.add{background:linear-gradient(135deg,var(--ac),var(--p-hi,#f59e0b)) !important;color:#111 !important;border-color:transparent !important;font-weight:900 !important;box-shadow:0 4px 14px rgba(var(--pg,212,175,55),0.36)}
 .lob-pill.add svg{stroke:#111 !important}
 </style>
@@ -8096,6 +8096,13 @@ function renderScanOverlay() {
       <div class="grow"><b style="font-size:var(--t-lg)">Scan Match ${n}</b><div class="hint" style="margin:0">${esc(S.lobs[S.li]?.name || S.tn || "Pointr")} · ${modeLabel(S.mode || "squad")} · ${S.teams.length} slots</div></div>
       <button type="button" class="btn sm" onclick="spClose();openSlotListGate(true)">${I.tpl} Slot List</button>
     </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--bd);margin-bottom:10px">
+      <span style="font-size:11.5px;font-weight:800;color:var(--mut)">Scan Engine</span>
+      <div class="row" style="gap:5px;margin:0">
+        <button type="button" class="chip-tog ${S.scanEngine !== "cloud" ? "on" : ""}" style="font-size:11px;padding:4px 10px" onclick="S.scanEngine='turbo';save();renderScanOverlay()">${I.zap} Turbo &lt;1s</button>
+        <button type="button" class="chip-tog ${S.scanEngine === "cloud" ? "on" : ""}" style="font-size:11px;padding:4px 10px" onclick="S.scanEngine='cloud';save();renderScanOverlay()">${I.scan} Cloud AI</button>
+      </div>
+    </div>
     <div class="sp-steps">
       <button type="button" class="sp-step ${step === 1 ? "on" : (lobReady ? "done" : "")}" onclick="spGoStep(1)">
         <span class="sp-snum">${lobReady && step === 2 ? "✓" : "1"}</span>
@@ -8406,7 +8413,7 @@ async function ocrPlayerNamesOnDevice(nameSheet, matchIdx, teamMapByPlace, kills
   } catch (e) {}
 }
 
-async function readSS() {
+async function readSS(forceCloud) {
   const fs = [...document.getElementById("ss").files], lf = [...document.getElementById("lb").files], st = document.getElementById("sst");
   if (!fs.length) { st.textContent = "Pick result screenshots first."; return; }
   const tStart = performance.now();
@@ -8415,30 +8422,43 @@ async function readSS() {
   RVIMG = fs.map(f => URL.createObjectURL(f));
   RV = [];
   if (lf.length) LBM = {};
-  scanShow(fs, "Instant AI Scan");
+  const isBgmi = S.game === "bgmi";
+  const wantTurbo = !forceCloud && S.scanEngine !== "cloud";
+  scanShow(fs, wantTurbo ? "Turbo <1s Scan" : "Cloud AI Scan");
   try {
     let nameSheet = null;
     let lobbySlots = [];
     let usedOnDevice = false;
-    const isBgmi = S.game === "bgmi";
 
     const tryOnDevice = async () => {
-      if (!window.ffScan) return null;
-      const out = await window.ffScan(fs, lf, (p, msg, pct) => scanStep(p, msg, pct));
-      return (out && out.rows && out.rows.length) ? out : null;
+      const fn = isBgmi ? window.bgmiScan : window.ffScan;
+      if (!fn) return null;
+      try {
+        const out = await fn(fs, lf, (p, msg, pct) => scanStep(p, msg, pct));
+        return (out && out.rows && out.rows.length >= 2) ? out : null;
+      } catch (_) {
+        return null;
+      }
     };
 
     try { if (typeof trackEv === "function") trackEv("scan"); } catch (_) {}
-    // Cloud Smart AI is PRIMARY for both Free Fire & BGMI (reads real IGNs, exact Booyah #1 & kills across all devices).
-    // On-device ffscan.js is used strictly as an offline / Worker-error fallback.
-    scanStep(2, isBgmi ? "Reading BGMI screenshots with Smart AI..." : "Reading Free Fire screenshots with Smart AI...", 50);
-    let aiRes = null, aiErr = null;
-    try {
-      aiRes = await aiWorkerScan(fs, lf);
-    } catch (err) {
-      aiErr = err;
+    // Sub-1s On-Phone Turbo Engine is PRIMARY for both Free Fire & BGMI (<1s, zero server wait).
+    // Automatically falls back to Cloud Smart AI if <2 rows detected, or when user selects Cloud AI mode.
+    let turboOut = null;
+    if (wantTurbo) {
+      turboOut = await tryOnDevice();
     }
-    const aiRows = Array.isArray(aiRes) ? aiRes : (aiRes && Array.isArray(aiRes.rows) ? aiRes.rows : []);
+
+    let aiRes = null, aiErr = null;
+    if (!turboOut) {
+      scanStep(2, isBgmi ? "Reading BGMI screenshots with Cloud AI..." : "Reading Free Fire screenshots with Cloud AI...", 50);
+      try {
+        aiRes = await aiWorkerScan(fs, lf);
+      } catch (err) {
+        aiErr = err;
+      }
+    }
+    const aiRows = turboOut ? [] : (Array.isArray(aiRes) ? aiRes : (aiRes && Array.isArray(aiRes.rows) ? aiRes.rows : []));
     if (aiRes && aiRes.lobbyMap && typeof aiRes.lobbyMap === "object") {
       S.ro = S.ro || {};
       Object.entries(aiRes.lobbyMap).forEach(([sl, pls]) => {
@@ -8508,8 +8528,7 @@ async function readSS() {
         };
       });
     } else {
-      // Offline / Worker-busy fallback to on-device scanner for Free Fire (always flagged for review)
-      let out = !isBgmi ? await tryOnDevice() : null;
+      let out = turboOut || await tryOnDevice();
       if (out && out.rows && out.rows.length) {
         usedOnDevice = true;
         nameSheet = out.nameSheet || null;
@@ -8519,7 +8538,7 @@ async function readSS() {
           while (pk.length < 4) pk.push(0);
           const ti = r.slot && r.slot <= S.teams.length ? r.slot - 1 : -1;
           const ros = (ti >= 0 && S.ro && S.ro[S.teams[ti]]) || [];
-          return { place: r.place, pk, players: ros.length ? ros.join(", ") : (r.slot ? "Slot " + r.slot : "Unmatched"), pn: ros.slice(), tag: "", flag: 1, kills: sumA(pk), ti, info: "Offline scan — verify" };
+          return { place: r.place, pk, players: ros.length ? ros.join(", ") : (r.slot ? "Slot " + r.slot : "Unmatched"), pn: ros.slice(), tag: "", flag: r.doubt ? 1 : 0, kills: sumA(pk), ti, info: "Turbo <1s" };
         });
       } else {
         throw aiErr || new Error("Could not detect scoreboard rows. Make sure the result table is clearly visible, or use Manual scoring.");
@@ -8530,10 +8549,10 @@ async function readSS() {
     mapAll(lobbySlots);
 
     humanFix();
-    scanStep(4, "Triple-check verified!", 100);
+    scanStep(4, usedOnDevice ? "Turbo <1s complete!" : "Cloud AI verified!", 100);
     const sec = ((performance.now() - tStart) / 1000).toFixed(2);
     const verifiedCnt = RV.filter(r => !r.flag).length;
-    st.textContent = `Verified ${RV.length} ${slotNoun(S.mode).toLowerCase()}s in ${sec}s (${verifiedCnt}/${RV.length} matched · ${usedOnDevice ? "Instant AI" : "Cloud AI"}).`;
+    st.innerHTML = `Verified ${RV.length} ${slotNoun(S.mode).toLowerCase()}s in <b>${sec}s</b> (${verifiedCnt}/${RV.length} matched · ${usedOnDevice ? "Turbo &lt;1s" : "Cloud AI"})${usedOnDevice ? ` <button type="button" class="btn sm" style="margin-left:6px;padding:3px 9px;font-size:11px" onclick="readSS(true)">${I.scan} Cloud AI Verify</button>` : ""}`;
     rv();
 
     // Background player-name extraction for Free Fire on-device path
@@ -11369,7 +11388,7 @@ function renderUploadMapper() {
     </div>
     <div class="um-stage-wrap">
       <div class="um-canvas-box"><canvas id="umCv" style="${z > 1 ? `max-height:none;width:${Math.round(z * 100)}%` : ""}"></canvas></div>
-      <div class="um-status">${tb === "podium" ? "Drag the gold box on the poster to move 1ST / 2ND / 3RD · v3.29" : "Tap any column or drag the gold dots to align · v3.29"}</div>
+      <div class="um-status">${tb === "podium" ? "Drag the gold box on the poster to move 1ST / 2ND / 3RD · v3.30" : "Tap any column or drag the gold dots to align · v3.30"}</div>
     </div>
     <div class="um-body">${bodyHtml}</div>
     <div class="um-tabs">
@@ -14992,7 +15011,13 @@ function openBatchScanModal() {
         <textarea id="bsSlotTxt" rows="4" style="display:none;margin-top:7px" placeholder="01 TEAM SOUL&#10;02 GODLIKE&#10;03 ORANGUTAN"></textarea>
       </div>
     </div>
-    <div style="font-size:12px;font-weight:800;color:var(--tx);margin-bottom:6px">2. Match Screenshots (scanned in parallel)</div>
+    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px">
+      <div style="font-size:12px;font-weight:800;color:var(--tx)">2. Match Screenshots</div>
+      <div class="row" style="gap:4px;margin:0">
+        <button type="button" class="chip-tog ${S.scanEngine !== "cloud" ? "on" : ""}" id="bsEngTurbo" style="font-size:10.5px;padding:3px 8px">${I.zap} Turbo &lt;1s</button>
+        <button type="button" class="chip-tog ${S.scanEngine === "cloud" ? "on" : ""}" id="bsEngCloud" style="font-size:10.5px;padding:3px 8px">${I.scan} Cloud AI</button>
+      </div>
+    </div>
     <label class="flab" style="margin-top:2px">Optional: In-Game Lobby Screenshot (applies to all matches)</label>
     <input type="file" id="bsLob" accept="image/*" multiple>
     ${rowsHtml}
@@ -15006,6 +15031,13 @@ function openBatchScanModal() {
   document.body.appendChild(ov);
   ov.querySelector("#bsClose").onclick = close;
   ov.querySelector("#bsCancel").onclick = close;
+  const bsEngTurbo = ov.querySelector("#bsEngTurbo"), bsEngCloud = ov.querySelector("#bsEngCloud");
+  const syncBsEng = () => {
+    if (bsEngTurbo) bsEngTurbo.classList.toggle("on", S.scanEngine !== "cloud");
+    if (bsEngCloud) bsEngCloud.classList.toggle("on", S.scanEngine === "cloud");
+  };
+  if (bsEngTurbo) bsEngTurbo.onclick = () => { S.scanEngine = "turbo"; save(); syncBsEng(); };
+  if (bsEngCloud) bsEngCloud.onclick = () => { S.scanEngine = "cloud"; save(); syncBsEng(); };
   let bsSlotScanned = false;
   const bsSlotPasteTog = ov.querySelector("#bsSlotPasteTog");
   const bsSlotTxt = ov.querySelector("#bsSlotTxt");
@@ -15065,10 +15097,19 @@ function openBatchScanModal() {
     const runOneJob = async (job, jIdx) => {
       try {
         let out = null;
-        try {
-          out = await aiWorkerScan(job.files, jIdx === 0 ? lf : []);
-        } catch (_aiErr) {
-          if (window.ffScan && S.game !== "bgmi") out = await window.ffScan(job.files, jIdx === 0 ? lf : []);
+        const localFn = S.game === "bgmi" ? window.bgmiScan : window.ffScan;
+        if (S.scanEngine !== "cloud" && localFn) {
+          try {
+            const loc = await localFn(job.files, jIdx === 0 ? lf : []);
+            if (loc && loc.rows && loc.rows.length >= 2) out = loc;
+          } catch (_) {}
+        }
+        if (!out) {
+          try {
+            out = await aiWorkerScan(job.files, jIdx === 0 ? lf : []);
+          } catch (_aiErr) {
+            if (localFn) out = await localFn(job.files, jIdx === 0 ? lf : []);
+          }
         }
         const rows = Array.isArray(out) ? out : (out && Array.isArray(out.rows) ? out.rows : []);
         if (rows.length) {
@@ -16723,7 +16764,7 @@ function openScorerHelperPortal(cfg) {
 
 
 /* =========================================================
-   DROP 2 HOST OPERATIONS SUITE (v3.29)
+   DROP 2 HOST OPERATIONS SUITE (v3.30)
    ========================================================= */
 function openTeamAdjModal() {
   document.querySelectorAll('.modal-bg[data-ops-modal="1"]').forEach(e => e.remove());
@@ -18005,6 +18046,127 @@ window.ffScan = async function(rs, ls, onStep) {
     }))
   };
 };
+
+/* Sub-1s BGMI On-Phone Turbo Engine: zero server, precompiled Float32 templates */
+window.bgmiScan = async function(rs, ls, onStep) {
+  const t0 = performance.now();
+  if (onStep) onStep(1, "Turbo <1s · Decoding BGMI screenshots...", 22);
+  const [resImgs, lobImgs] = await Promise.all([
+    Promise.all(Array.from(rs || []).map(load)),
+    Promise.all(Array.from(ls || []).map(load))
+  ]);
+  const bgBright = (r, g, b) => (r + g + b) > 420 && Math.max(r, g, b) > 155;
+  const bgGold = (r, g, b) => r > 160 && g > 120 && b < 130 && (r - b) > 45;
+  const bgText = (r, g, b) => bgBright(r, g, b) || bgGold(r, g, b);
+
+  // Extract optional lobby slot signatures for BGMI room screenshots
+  const R = {};
+  lobImgs.forEach(I => {
+    const xL = Math.round(I.W * 0.05) - I.o, xR = Math.round(I.W * 0.95) - I.o;
+    const rankB = blobs(I, xL, xL + Math.round(I.W * 0.12), Math.round(I.H * 0.14), Math.round(I.H * 0.90), bgText);
+    const nums = numbers(rankB);
+    nums.forEach(n => {
+      if (n.v < 1 || n.v > 25) return;
+      const p = pic(I, Math.round(n.x + 24), Math.round(n.x + 160), Math.round(n.y), bgBright);
+      if (p) {
+        if (!R[n.v]) R[n.v] = [];
+        R[n.v].push(p);
+      }
+    });
+  });
+
+  if (onStep) onStep(2, "Turbo <1s · Reading BGMI ranks & finishes...", 65);
+  const byPlace = {};
+  resImgs.forEach(I => {
+    const W = I.W, H = I.H, o = I.o;
+    // Left rank column (approx 3%..22% width) and right finishes column (approx 55%..95% width)
+    const rx0 = Math.round(W * 0.03) - o, rx1 = Math.round(W * 0.22) - o;
+    const kx0 = Math.round(W * 0.55) - o, kx1 = Math.round(W * 0.95) - o;
+    const y0 = Math.round(H * 0.12), y1 = Math.round(H * 0.92);
+
+    const rankNums = numbers(blobs(I, rx0, rx1, y0, y1, bgText))
+      .filter(n => n.v >= 1 && n.v <= 25 && n.h >= 7 && n.h <= 34)
+      .sort((a, b) => a.y - b.y);
+    const killNums = numbers(blobs(I, kx0, kx1, y0, y1, bgText))
+      .filter(n => n.v >= 0 && n.v <= 35 && n.h >= 7 && n.h <= 28);
+
+    // Deduplicate rank hits on the same horizontal band (within 18px)
+    const rows = [];
+    rankNums.forEach(rn => {
+      if (!rows.length || Math.abs(rn.y - rows[rows.length - 1].y) > 18) {
+        rows.push(rn);
+      }
+    });
+
+    rows.forEach((rn, idx) => {
+      const nextY = rows[idx + 1] ? rows[idx + 1].y : (rn.y + 44);
+      const bandTop = rn.y - 14;
+      const bandBot = Math.min(rn.y + 38, nextY - 4);
+      // Collect finishes numbers inside this rank's horizontal band
+      const rowKills = killNums
+        .filter(k => k.y >= bandTop && k.y <= bandBot)
+        .sort((a, b) => a.x - b.x);
+      // BGMI match-end shows either individual player finishes (up to 4) or team total finishes
+      let pk = [];
+      if (rowKills.length >= 2 && rowKills.length <= 4) {
+        pk = rowKills.map(k => k.v);
+      } else if (rowKills.length > 4) {
+        // Pick the 4 rightmost small integers (eliminations column)
+        pk = rowKills.slice(-4).map(k => k.v);
+      } else if (rowKills.length === 1) {
+        pk = [rowKills[0].v, 0, 0, 0];
+      } else {
+        pk = [0, 0, 0, 0];
+      }
+      while (pk.length < 4) pk.push(0);
+      const namePic = pic(I, Math.round(rn.x + 28), Math.round(rn.x + 190), Math.round(rn.y), bgBright);
+      const prev = byPlace[rn.v];
+      const curSum = pk.reduce((a, b) => a + b, 0);
+      const prevSum = prev ? prev.kills.reduce((a, b) => a + b, 0) : -1;
+      if (!prev || curSum > prevSum) {
+        byPlace[rn.v] = { place: rn.v, kills: pk.slice(0, 4), pic: namePic, slot: 0, score: 0 };
+      }
+    });
+  });
+
+  if (onStep) onStep(3, "Turbo <1s · Matching BGMI teams...", 90);
+  const list = Object.values(byPlace).sort((a, b) => a.place - b.place);
+
+  // Match against optional lobby screenshots via pixel-strip similarity
+  if (Object.keys(R).length && list.length) {
+    const pairs = [];
+    list.forEach((b, i) => {
+      if (!b.pic) return;
+      for (const s in R) {
+        let bv = 0;
+        R[s].forEach(lp => { const v = like(b.pic, lp); if (v > bv) bv = v; });
+        if (bv > 0.2) pairs.push({ i, s: +s, v: bv });
+      }
+    });
+    pairs.sort((a, b) => b.v - a.v);
+    const used = {};
+    pairs.forEach(p => {
+      if (list[p.i].slot || used[p.s]) return;
+      list[p.i].slot = p.s; list[p.i].score = p.v; used[p.s] = 1;
+    });
+  }
+
+  const ms = Math.round(performance.now() - t0);
+  return {
+    ms,
+    nameSheet: null,
+    roster: Object.keys(R).length,
+    lobbySlots: Object.keys(R).map(Number),
+    rows: list.map(b => ({
+      place: b.place,
+      kills: b.kills,
+      slot: b.slot || 0,
+      score: b.score || 0,
+      doubt: !b.slot || b.score < 0.35
+    }))
+  };
+};
+
 })();
 </script>
 </body>
