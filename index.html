@@ -4079,7 +4079,7 @@ body:has(.modal-bg, #peSheet.open, .pro-ed-sheet.open, #pointrIntro:not(.out)) #
 
 
 
-/* Quick-Edit Poster Dock & Match Scope Pills (v3.28) */
+/* Quick-Edit Poster Dock & Match Scope Pills (v3.29) */
 .qe-dock{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:0 0 10px}
 .qe-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 3px;border-radius:12px;border:1px solid var(--bd);background:var(--bg2);color:var(--tx);font-size:10.5px;font-weight:800;cursor:pointer;transition:transform .12s,border-color .15s,background .15s;-webkit-tap-highlight-color:transparent}
 .qe-btn svg{width:16px;height:16px;flex-shrink:0;opacity:.92}
@@ -4093,7 +4093,7 @@ body:has(.modal-bg, #peSheet.open, .pro-ed-sheet.open, #pointrIntro:not(.out)) #
 .qe-av{width:38px;height:38px;border-radius:10px;background:var(--bg3,rgba(255,255,255,.06));border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12.5px;color:var(--ac);overflow:hidden;flex-shrink:0}
 .qe-av img{width:100%;height:100%;object-fit:cover;display:block}
 
-/* Ultra-Smooth 60fps Native-Feel Motion System (v3.28) */
+/* Ultra-Smooth 60fps Native-Feel Motion System (v3.29) */
 @keyframes pmBgIn{from{opacity:0}to{opacity:1}}
 @keyframes pmSheetUp{from{opacity:0;transform:translate3d(0,22px,0) scale(.985)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
 @keyframes pmPageGlide{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
@@ -4113,7 +4113,7 @@ body:has(.modal-bg, #peSheet.open, .pro-ed-sheet.open, #pointrIntro:not(.out)) #
   .btn,.btn-hero,.home-act-btn,.pt-card,.mc,.qe-btn,.qe-pill,.um-chip,.cert-rk-btn{transition:none !important}
 }
 
-/* Highlighted + New Lobby CTA (v3.28) */
+/* Highlighted + New Lobby CTA (v3.29) */
 .lob-pill.add{background:linear-gradient(135deg,var(--ac),var(--p-hi,#f59e0b)) !important;color:#111 !important;border-color:transparent !important;font-weight:900 !important;box-shadow:0 4px 14px rgba(var(--pg,212,175,55),0.36)}
 .lob-pill.add svg{stroke:#111 !important}
 </style>
@@ -6774,15 +6774,16 @@ function openSlotImportModal() {
   const ov = document.createElement("div");
   ov.className = "modal-bg";
   ov.innerHTML = `<div class="modal-card" onclick="event.stopPropagation()">
-    <div class="modal-head"><h3>Import Slot List (AI Scan)</h3><button type="button" class="btn sm" id="siClose" aria-label="Close">${I.x}</button></div>
-    <div class="hint" style="margin-top:0">Paste team names (one per line) or upload a slot list screenshot. Instant smart AI scan.</div>
+    <div class="modal-head"><h3>Import Slot List (AI + OCR)</h3><button type="button" class="btn sm" id="siClose" aria-label="Close">${I.x}</button></div>
+    <div class="hint" style="margin-top:0">Upload any Slot List image/poster/screenshot (AI + OCR auto-reads teams &amp; rosters) or paste team names below.</div>
+    <label class="flab" style="margin-top:0">Scan Slot List Image(s) — AI + OCR</label>
+    <input type="file" id="sf" accept="image/*" multiple>
+    <label class="flab">Or Paste Slot List Text (one per line)</label>
     <textarea id="sl" rows="5" placeholder="1. TEAM ALPHA&#10;2. TEAM BRAVO&#10;3. TEAM CHARLIE"></textarea>
-    <label class="flab">Or Scan Slot Image</label>
-    <input type="file" id="sf" accept="image/*">
     <div class="hint" id="ist" style="color:var(--p-hi)"></div>
     <div class="row" style="margin-top:12px;gap:8px">
       <button type="button" class="btn" id="siDemo" onclick="loadDemoScrim()">Load Demo</button>
-      <button type="button" class="btn p grow" id="siRun">Import Teams</button>
+      <button type="button" class="btn p grow" id="siRun">${I.scan} Scan / Import Teams</button>
     </div>
   </div>`;
   const close = () => ov.remove();
@@ -6802,7 +6803,11 @@ function teamsUI() {
   return pgHead(noun + "s & Rules", "Manage slots, drop zones, rosters, and scoring rules.") +
     segLobbyMgr() +
     `<div class="card">
-      <div class="card-title"><span class="ct-l">${I.tpl} ${noun} Slots (${S.teams.length})</span><div class="row" style="gap:6px;margin:0"><button type="button" class="btn sm" onclick="tab='logos';go()">${I.shield} Logos</button><button type="button" class="btn sm p" onclick="openSlotImportModal()">${I.upload} AI Scan / Paste</button></div></div>
+      <div class="card-title"><span class="ct-l">${I.tpl} ${noun} Slots (${S.teams.length})</span><div class="row" style="gap:6px;margin:0"><button type="button" class="btn sm" onclick="tab='logos';go()">${I.shield} Logos</button><button type="button" class="btn sm" onclick="openSlotImportModal()">${I.upload} Paste</button><label class="btn sm p" style="cursor:pointer;margin:0"><input type="file" accept="image/*" multiple style="display:none" onchange="scanSlotListFromInput(this)">${I.scan} Scan Image</label></div></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:14px;background:linear-gradient(135deg,rgba(var(--pg),0.14),rgba(var(--pg),0.04));border:1px dashed rgba(var(--pg),0.45);margin-bottom:10px">
+        <div style="min-width:0"><div style="font-size:12.5px;font-weight:800;color:var(--tx)">Scan Slot List Image (AI + OCR)</div><div style="font-size:11px;color:var(--mut)">Upload WhatsApp slot poster or lobby screenshot — auto-reads teams &amp; IGNs</div></div>
+        <label class="btn sm p" style="cursor:pointer;margin:0;flex:0 0 auto"><input type="file" accept="image/*" multiple style="display:none" onchange="scanSlotListFromInput(this)">${I.upload} Pick Image</label>
+      </div>
       <div class="row" style="gap:8px;margin-bottom:10px">
         <input id="teamSearch" class="grow" placeholder="Search ${noun.toLowerCase()} or drop zone..." oninput="teamFilterRows(this.value)">
         <button type="button" class="btn p" style="flex:0 0 auto" onclick="teamAddOne()">${I.plus} Add</button>
@@ -7688,27 +7693,153 @@ function setTeams(n) {
   S.pm = {}; S.ro = {}; S.slotConfirmed = true;
   S.cur = 0; lobStore(); save(); lgRestore(); go();
 }
+async function aiScanSlotListImages(files, onStatus) {
+  const list = Array.from(files || []).slice(0, 6);
+  if (!list.length) return { teams: [], engine: "none" };
+  const say = msg => { try { if (onStatus) onStatus(msg); } catch (_) {} };
+  // 1. Instant Cloud AI Vision OCR (reads styled posters, WhatsApp slot lists, and in-game lobbies in ~1.5-3s)
+  try {
+    say("Reading slot list with Instant AI OCR...");
+    const b64List = await Promise.all(list.map(f => fileToResizedB64(f, 1080)));
+    const parts = [{
+      text: `Extract the complete esports tournament Slot List / Team List from these image(s) in exact slot order. Return ONLY valid JSON: {"teams":[{"slot":1,"name":"TEAM NAME","players":["IGN1","IGN2"],"drop":""}]}. RULES: (1) Include every team/player slot visible (up to 30). (2) Keep exact clan tags/team names; strip leading slot numbers like "01.", "Slot 1:", "#1" from "name". (3) If player IGNs are shown under a slot/team, list them in "players" (else []). (4) If a drop zone/location is shown, put it in "drop" (else ""). (5) Ignore headers, titles, dates, prize pool, room ID/password, and empty slots.`
+    }];
+    b64List.forEach(b64 => { if (b64) parts.push({ inline_data: { mime_type: "image/jpeg", data: b64 } }); });
+    const body = JSON.stringify({
+      contents: [{ parts }],
+      generationConfig: {
+        responseMimeType: "application/json",
+        temperature: 0,
+        maxOutputTokens: 2048,
+        thinkingConfig: { thinkingBudget: 0 }
+      }
+    });
+    const models = ["gemini-2.5-flash-lite", "gemini-2.5-flash"];
+    let res = null;
+    for (let mi = 0; mi < models.length; mi++) {
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const tid = ctrl ? setTimeout(() => ctrl.abort(), 16000) : 0;
+      try {
+        res = await fetch(POINTR_AI_WORKER + "?model=" + models[mi], {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+          signal: ctrl ? ctrl.signal : undefined
+        });
+      } catch (_) {
+        res = null;
+      } finally {
+        if (tid) clearTimeout(tid);
+      }
+      if (res && res.ok) break;
+    }
+    if (res && res.ok) {
+      const data = await res.json();
+      const txt = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
+        ? data.candidates[0].content.parts.map(p => p.text || "").join("") : "";
+      const clean = txt.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
+      let parsed = null;
+      try { parsed = JSON.parse(clean); } catch (_) {
+        const mObj = clean.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
+        if (mObj) { try { parsed = JSON.parse(mObj[1]); } catch (_2) {} }
+      }
+      const arr = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.teams) ? parsed.teams : (parsed && Array.isArray(parsed.slots) ? parsed.slots : []));
+      const cleaned = [];
+      const seen = new Set();
+      arr.forEach((item, idx) => {
+        const rawN = typeof item === "string" ? item : (item && (item.name || item.team || (Array.isArray(item.players) && item.players[0]) || ""));
+        const nm = cleanSlotLine(String(rawN || "")).slice(0, 32);
+        if (!nm || seen.has(nm.toLowerCase())) return;
+        seen.add(nm.toLowerCase());
+        const pls = (item && Array.isArray(item.players)) ? item.players.map(p => String(p || "").trim()).filter(Boolean).slice(0, 4) : [];
+        const dr = (item && item.drop) ? String(item.drop).trim().slice(0, 28) : "";
+        cleaned.push({ slot: (item && +item.slot) || (idx + 1), name: nm, players: pls, drop: dr });
+      });
+      if (cleaned.length >= 2) return { teams: cleaned.slice(0, 30), engine: "ai" };
+    }
+  } catch (_) {}
+
+  // 2. Automatic On-Device Tesseract OCR Fallback (works offline)
+  say("Running on-device OCR fallback...");
+  let combinedTxt = "";
+  const T = await loadTesseract();
+  for (let i = 0; i < list.length; i++) {
+    const ocrRes = await T.recognize(list[i], "eng");
+    combinedTxt += "\n" + ((ocrRes && ocrRes.data && ocrRes.data.text) || "");
+  }
+  const names = parseSlotListText(combinedTxt).slice(0, 30);
+  return {
+    teams: names.map((nm, i) => ({ slot: i + 1, name: nm, players: [], drop: "" })),
+    engine: "ocr"
+  };
+}
+
+async function applyScannedSlotList(scanned, opts) {
+  const o = opts || {};
+  const list = (scanned && Array.isArray(scanned.teams)) ? scanned.teams : [];
+  if (list.length < 2) return false;
+  if (!o.skipConfirm && S.matches.some(m => m.p.some(v => +v > 0) || m.k.some(v => +v > 0))) {
+    if (!(await uiConfirm("Replace Teams?", "Importing a new slot list resets current match results.", "Import"))) return false;
+  }
+  const names = list.map(t => t.name);
+  setTeams(names);
+  S.ro = S.ro || {};
+  S.drops = S.drops || {};
+  list.forEach(t => {
+    if (t.players && t.players.length) S.ro[t.name] = t.players.slice(0, 4);
+    if (t.drop) S.drops[t.name] = t.drop;
+  });
+  lobStore(); save(); go();
+  const tag = scanned.engine === "ai" ? "Instant AI OCR" : "On-Device OCR";
+  uiToast(`Scanned ${names.length} teams from slot list (${tag})!`);
+  return true;
+}
+
+async function scanSlotListFromInput(inp) {
+  const files = [...(inp && inp.files ? inp.files : [])];
+  if (inp) inp.value = "";
+  if (!files.length) return;
+  scanShow(files, "Instant AI Slot OCR");
+  try {
+    scanStep(2, "Scanning slot list image with AI + OCR...", 55);
+    const scanned = await aiScanSlotListImages(files, msg => scanStep(2, msg, 65));
+    scanHide();
+    if (!scanned.teams || scanned.teams.length < 2) {
+      uiToast("Could not read at least 2 teams from image. Try a clearer crop or Paste.");
+      return;
+    }
+    await applyScannedSlotList(scanned);
+  } catch (e) {
+    scanHide();
+    uiToast("Slot OCR failed: " + (e && e.message ? e.message : "try pasting text."));
+  }
+}
+
 async function imp() {
-  const st = document.getElementById("ist"), txt = document.getElementById("sl").value.trim(), f = document.getElementById("sf").files[0];
-  if (!txt && !f) { st.textContent = "Paste a slot list or pick an image first."; uiToast("Paste a slot list or pick an image first."); return false; }
-  let rawText = txt;
-  if (f && !rawText) {
-    scanShow([f], "AI Slot Scan");
-    st.textContent = "Reading slot list on-device...";
+  const st = document.getElementById("ist"), txt = document.getElementById("sl").value.trim(), sfEl = document.getElementById("sf");
+  const files = [...(sfEl && sfEl.files ? sfEl.files : [])];
+  if (!txt && !files.length) { st.textContent = "Pick a slot list image or paste team names first."; uiToast("Pick a slot list image or paste team names first."); return false; }
+  if (files.length && !txt) {
+    scanShow(files, "Instant AI Slot OCR");
+    st.textContent = "Scanning slot list image with AI + OCR...";
     try {
-      const T = await loadTesseract();
-      const res = await T.recognize(f, "eng");
-      rawText = (res && res.data && res.data.text) || "";
+      scanStep(2, "Scanning slot list image with AI + OCR...", 55);
+      const scanned = await aiScanSlotListImages(files, msg => { st.textContent = msg; scanStep(2, msg, 65); });
+      scanHide();
+      if (!scanned.teams || scanned.teams.length < 2) {
+        st.textContent = "Found fewer than 2 teams in image. Try a clearer image or paste text.";
+        uiToast("Found fewer than 2 teams in image.");
+        return false;
+      }
+      return await applyScannedSlotList(scanned);
     } catch (e) {
       scanHide();
-      st.textContent = "AI scan failed: " + (e && e.message ? e.message : "try pasting text.");
-      uiToast("AI scan failed — try pasting the text list.");
+      st.textContent = "Slot scan failed: " + (e && e.message ? e.message : "try pasting text.");
+      uiToast("Slot scan failed — try pasting the text list.");
       return false;
     }
-    scanHide();
   }
-  if (!rawText) { st.textContent = "Could not read text from image. Paste the text list instead."; return false; }
-  let names = parseSlotListText(rawText).slice(0, 30);
+  let names = parseSlotListText(txt).slice(0, 30);
   if (names.length < 2) { st.textContent = "Found fewer than 2 teams."; uiToast("Found fewer than 2 teams."); return false; }
   if (S.matches.some(m => m.p.some(v => +v > 0) || m.k.some(v => +v > 0))) {
     if (!(await uiConfirm("Replace Teams?", "Importing a new slot list resets current match results.", "Import"))) return false;
@@ -7840,8 +7971,12 @@ function openSlotListGate(fromScan) {
       <h3>Slot List Required · ${modeTxt}</h3>
       <button type="button" class="btn sm" id="slClose">${I.x}</button>
     </div>
-    <div class="hint" style="margin:0 0 8px">Paste your ${noun.toLowerCase()} slot list (at least 2 ${noun.toLowerCase()}s, one per line) before scanning Match ${S.cur + 1}.</div>
-    <textarea id="slBox" rows="8" placeholder="01 FURY ESPORTS&#10;02 SNOW ESPORTS&#10;03 TITANIUM X&#10;04 ULTRAWARRIORS&#10;...">${esc(initVal)}</textarea>
+    <div class="hint" style="margin:0 0 8px">Scan a slot list image (AI + OCR) or paste your ${noun.toLowerCase()} names (one per line) before scanning Match ${S.cur + 1}.</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:12px;background:rgba(var(--pg),0.10);border:1px dashed rgba(var(--pg),0.45);margin-bottom:8px">
+      <span style="font-size:12px;font-weight:700;color:var(--tx)" id="slImgSt">Upload Slot List Image (AI + OCR)</span>
+      <label class="btn sm p" style="cursor:pointer;margin:0;flex:0 0 auto"><input type="file" id="slImgInp" accept="image/*" multiple style="display:none">${I.scan} Scan Image</label>
+    </div>
+    <textarea id="slBox" rows="7" placeholder="01 FURY ESPORTS&#10;02 SNOW ESPORTS&#10;03 TITANIUM X&#10;04 ULTRAWARRIORS&#10;...">${esc(initVal)}</textarea>
     <div id="slErr" style="display:none;margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.5);color:#ff8080;font-size:12.5px;font-weight:700"></div>
     <div class="row" style="justify-content:space-between;margin:8px 0 12px">
       <span class="hint" id="slCount" style="margin:0;color:var(--p-hi);font-weight:700"></span>
@@ -7880,6 +8015,30 @@ function openSlotListGate(fromScan) {
   document.getElementById("slClose").onclick = close;
   document.getElementById("slCancel").onclick = close;
   document.getElementById("slClear").onclick = () => { box.value = ""; updateCnt(); box.focus(); };
+  const slImgInp = document.getElementById("slImgInp");
+  const slImgSt = document.getElementById("slImgSt");
+  if (slImgInp) slImgInp.onchange = async () => {
+    const files = [...(slImgInp.files || [])];
+    if (!files.length) return;
+    if (slImgSt) slImgSt.textContent = "Scanning with AI + OCR...";
+    try {
+      const scanned = await aiScanSlotListImages(files, msg => { if (slImgSt) slImgSt.textContent = msg; });
+      if (scanned.teams && scanned.teams.length >= 2) {
+        box.value = scanned.teams.map((t, i) => `${two(i + 1)} ${t.name}`).join("\n");
+        S.ro = S.ro || {}; S.drops = S.drops || {};
+        scanned.teams.forEach(t => {
+          if (t.players && t.players.length) S.ro[t.name] = t.players.slice(0, 4);
+          if (t.drop) S.drops[t.name] = t.drop;
+        });
+        updateCnt();
+        if (slImgSt) slImgSt.textContent = `Scanned ${scanned.teams.length} teams (${scanned.engine === "ai" ? "Instant AI" : "OCR"})!`;
+      } else {
+        if (slImgSt) slImgSt.textContent = "Could not read 2+ teams — try another image or paste below.";
+      }
+    } catch (_) {
+      if (slImgSt) slImgSt.textContent = "Scan failed — try pasting text below.";
+    }
+  };
   document.getElementById("slConfirm").onclick = () => {
     const parsed = parseSlotListText(box.value);
     if (parsed.length === 0) {
@@ -11210,7 +11369,7 @@ function renderUploadMapper() {
     </div>
     <div class="um-stage-wrap">
       <div class="um-canvas-box"><canvas id="umCv" style="${z > 1 ? `max-height:none;width:${Math.round(z * 100)}%` : ""}"></canvas></div>
-      <div class="um-status">${tb === "podium" ? "Drag the gold box on the poster to move 1ST / 2ND / 3RD · v3.28" : "Tap any column or drag the gold dots to align · v3.28"}</div>
+      <div class="um-status">${tb === "podium" ? "Drag the gold box on the poster to move 1ST / 2ND / 3RD · v3.29" : "Tap any column or drag the gold dots to align · v3.29"}</div>
     </div>
     <div class="um-body">${bodyHtml}</div>
     <div class="um-tabs">
@@ -14804,6 +14963,8 @@ function openBatchScanModal() {
   const ov = document.createElement("div");
   ov.className = "modal-bg";
   const mCount = Math.max(S.matches.length, 3);
+  const isDefTeam = nm => /^(Team|Squad|Duo|Player|Slot)\s+\d+$/i.test(String(nm || "").trim());
+  const hasRealSlots = S.teams.length >= 2 && !S.teams.every(isDefTeam);
   const rowsHtml = Array.from({ length: mCount }, (_, i) => `
     <div class="step-row">
       <div><div class="sr-t">Match ${i + 1}</div><div class="sr-s" id="bsSt_${i}">Pick 1–2 result screenshots</div></div>
@@ -14815,8 +14976,24 @@ function openBatchScanModal() {
 
   ov.innerHTML = `<div class="modal-card" onclick="event.stopPropagation()" style="max-height:88vh;overflow-y:auto">
     <div class="modal-head"><h3>Scan All Matches</h3><button type="button" class="btn sm" id="bsClose" aria-label="Close">${I.x}</button></div>
-    <div class="hint" style="margin-top:0">Select screenshots for each match below (you can drop lobby + result screenshots together). Pointr scans all matches in parallel with Instant Cloud AI.</div>
-    <label class="flab">Optional: Lobby Screenshot (applies to all matches)</label>
+    <div style="padding:11px 12px;border-radius:14px;background:${hasRealSlots ? "rgba(34,197,94,0.08)" : "rgba(var(--pg),0.12)"};border:1px solid ${hasRealSlots ? "rgba(34,197,94,0.35)" : "rgba(var(--pg),0.45)"};margin-bottom:12px">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:8px;margin:0">
+        <div style="min-width:0">
+          <div style="font-size:12.5px;font-weight:900;color:var(--tx)">1. Slot List ${hasRealSlots ? "(" + S.teams.length + " Teams Ready)" : "(Recommended)"}</div>
+          <div style="font-size:11px;color:var(--mut)" id="bsSlotSt">${hasRealSlots ? "Already loaded — or replace via Image OCR / Paste" : "Upload slot list image (AI + OCR) or paste teams for 100% matching"}</div>
+        </div>
+        <label class="btn sm p" style="cursor:pointer;margin:0;flex:0 0 auto">
+          <input type="file" id="bsSlotImg" accept="image/*" multiple style="display:none">
+          ${I.scan} Slot Image
+        </label>
+      </div>
+      <div style="margin-top:8px">
+        <button type="button" class="chip-tog" id="bsSlotPasteTog" style="font-size:11px;padding:4px 10px">${I.upload} Or Paste Slot List Text</button>
+        <textarea id="bsSlotTxt" rows="4" style="display:none;margin-top:7px" placeholder="01 TEAM SOUL&#10;02 GODLIKE&#10;03 ORANGUTAN"></textarea>
+      </div>
+    </div>
+    <div style="font-size:12px;font-weight:800;color:var(--tx);margin-bottom:6px">2. Match Screenshots (scanned in parallel)</div>
+    <label class="flab" style="margin-top:2px">Optional: In-Game Lobby Screenshot (applies to all matches)</label>
     <input type="file" id="bsLob" accept="image/*" multiple>
     ${rowsHtml}
     <div class="row" style="margin-top:14px;gap:8px">
@@ -14829,18 +15006,58 @@ function openBatchScanModal() {
   document.body.appendChild(ov);
   ov.querySelector("#bsClose").onclick = close;
   ov.querySelector("#bsCancel").onclick = close;
+  let bsSlotScanned = false;
+  const bsSlotPasteTog = ov.querySelector("#bsSlotPasteTog");
+  const bsSlotTxt = ov.querySelector("#bsSlotTxt");
+  const bsSlotImg = ov.querySelector("#bsSlotImg");
+  const bsSlotSt = ov.querySelector("#bsSlotSt");
+  if (bsSlotPasteTog && bsSlotTxt) bsSlotPasteTog.onclick = () => {
+    const show = bsSlotTxt.style.display === "none";
+    bsSlotTxt.style.display = show ? "block" : "none";
+    bsSlotPasteTog.classList.toggle("on", show);
+    if (show) bsSlotTxt.focus();
+  };
+  if (bsSlotImg) bsSlotImg.onchange = async () => {
+    const sFiles = [...(bsSlotImg.files || [])];
+    if (!sFiles.length) return;
+    if (bsSlotSt) bsSlotSt.textContent = "Scanning slot list image with AI + OCR...";
+    try {
+      const scanned = await aiScanSlotListImages(sFiles, msg => { if (bsSlotSt) bsSlotSt.textContent = msg; });
+      if (scanned.teams && scanned.teams.length >= 2) {
+        await applyScannedSlotList(scanned, { skipConfirm: true });
+        bsSlotScanned = true;
+        if (bsSlotSt) bsSlotSt.textContent = `Loaded ${scanned.teams.length} teams via ${scanned.engine === "ai" ? "Instant AI OCR" : "OCR"}!`;
+      } else {
+        if (bsSlotSt) bsSlotSt.textContent = "Could not read 2+ teams — try another image or Paste.";
+      }
+    } catch (_) {
+      if (bsSlotSt) bsSlotSt.textContent = "Slot image scan failed — try pasting text.";
+    }
+  };
   ov.querySelector("#bsRun").onclick = async () => {
     const lf = [...(ov.querySelector("#bsLob").files || [])];
+    const sFiles = bsSlotImg ? [...(bsSlotImg.files || [])] : [];
+    const sTxt = bsSlotTxt ? bsSlotTxt.value.trim() : "";
     const jobs = [];
     for (let i = 0; i < mCount; i++) {
       const inp = ov.querySelector("#bsFile_" + i);
       if (inp && inp.files && inp.files.length) jobs.push({ mi: i, files: [...inp.files] });
     }
     if (!jobs.length) { uiToast("Pick screenshots for at least 1 match."); return; }
+    if (sTxt && !bsSlotScanned) {
+      const parsed = parseSlotListText(sTxt).slice(0, 30);
+      if (parsed.length >= 2) { setTeams(parsed); bsSlotScanned = true; }
+    }
     close();
     scanShow(jobs[0].files, `Instant AI Scan (${jobs.length} Match${jobs.length > 1 ? "es" : ""})`);
+    if (sFiles.length && !bsSlotScanned) {
+      try {
+        scanStep(1, "Reading Slot List image with AI + OCR...", 20);
+        const scanned = await aiScanSlotListImages(sFiles);
+        if (scanned.teams && scanned.teams.length >= 2) await applyScannedSlotList(scanned, { skipConfirm: true });
+      } catch (_) {}
+    }
     let done = 0, errs = 0;
-    const isDefTeam = nm => /^(Team|Squad|Duo|Player|Slot)\s+\d+$/i.test(String(nm || "").trim());
     // Ensure matches array is sized before parallel execution
     jobs.forEach(job => {
       while (S.matches.length <= job.mi) S.matches.push({ p: S.teams.map(() => 0), k: S.teams.map(() => 0) });
@@ -16506,7 +16723,7 @@ function openScorerHelperPortal(cfg) {
 
 
 /* =========================================================
-   DROP 2 HOST OPERATIONS SUITE (v3.28)
+   DROP 2 HOST OPERATIONS SUITE (v3.29)
    ========================================================= */
 function openTeamAdjModal() {
   document.querySelectorAll('.modal-bg[data-ops-modal="1"]').forEach(e => e.remove());
