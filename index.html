@@ -2425,7 +2425,66 @@ html[data-mode="light"] .ps-pill, html[data-mode="light"] .ps-hint { background:
   border-color: var(--bd-hi);
   color: var(--p-hi);
 }
-.lob-pill.add { border-style: dashed; }
+.lob-pill.add {
+  background: linear-gradient(135deg, #fff6df 0%, #f0c975 100%) !important;
+  color: #0c0a07 !important;
+  border: 1px solid #ffe8b0 !important;
+  border-style: solid !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.01em;
+  box-shadow: 0 4px 16px rgba(240, 201, 117, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.72) !important;
+}
+.lob-pill.add svg { stroke: #0c0a07 !important; stroke-width: 2.6; }
+.hero .mc.done {
+  background: rgba(12, 10, 7, 0.84) !important;
+  color: #86efac !important;
+  border-color: rgba(134, 239, 172, 0.45) !important;
+  font-weight: 800;
+}
+.hero .mc.add {
+  background: rgba(12, 10, 7, 0.68) !important;
+  color: #fff6df !important;
+  border-color: rgba(255, 246, 223, 0.32) !important;
+}
+.rv-save-dock {
+  position: sticky;
+  bottom: 86px;
+  z-index: 45;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: rgba(14, 12, 10, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(240, 201, 117, 0.52);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.74), 0 0 24px rgba(240, 201, 117, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  transform: translateZ(0);
+}
+.rv-save-dock .rv-sd-meta { min-width: 0; }
+.rv-save-dock .rv-sd-t { font-size: 13px; font-weight: 900; color: #fff6df; line-height: 1.2; }
+.rv-save-dock .rv-sd-s { font-size: 11px; font-weight: 700; color: rgba(255, 246, 223, 0.68); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rv-save-dock .rv-sd-btn {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #fff4d6 0%, #e7b85c 100%);
+  color: #0b0a08;
+  border: 1px solid #ffe9b3;
+  font-size: 13px;
+  font-weight: 900;
+  box-shadow: 0 6px 18px rgba(231, 184, 92, 0.38);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.rv-save-dock .rv-sd-btn:active { transform: scale(0.965); }
+.app, main { padding-bottom: 132px !important; }
 
 /* Match Editor Polish: Live Pts Badge & Duplicate Warning */
 .score-row.dup {
@@ -4079,7 +4138,7 @@ body:has(.modal-bg, #peSheet.open, .pro-ed-sheet.open, #pointrIntro:not(.out)) #
 
 
 
-/* Quick-Edit Poster Dock & Match Scope Pills (v3.32) */
+/* Quick-Edit Poster Dock & Match Scope Pills (v3.33) */
 .qe-dock{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:0 0 10px}
 .qe-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 3px;border-radius:12px;border:1px solid var(--bd);background:var(--bg2);color:var(--tx);font-size:10.5px;font-weight:800;cursor:pointer;transition:transform .12s,border-color .15s,background .15s;-webkit-tap-highlight-color:transparent}
 .qe-btn svg{width:16px;height:16px;flex-shrink:0;opacity:.92}
@@ -4093,7 +4152,7 @@ body:has(.modal-bg, #peSheet.open, .pro-ed-sheet.open, #pointrIntro:not(.out)) #
 .qe-av{width:38px;height:38px;border-radius:10px;background:var(--bg3,rgba(255,255,255,.06));border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12.5px;color:var(--ac);overflow:hidden;flex-shrink:0}
 .qe-av img{width:100%;height:100%;object-fit:cover;display:block}
 
-/* Ultra-Smooth 60fps Native-Feel Motion System (v3.32) */
+/* Ultra-Smooth 60fps Native-Feel Motion System (v3.33) */
 @keyframes pmBgIn{from{opacity:0}to{opacity:1}}
 @keyframes pmSheetUp{from{opacity:0;transform:translate3d(0,22px,0) scale(.985)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
 @keyframes pmPageGlide{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
@@ -4113,11 +4172,11 @@ body:has(.modal-bg, #peSheet.open, .pro-ed-sheet.open, #pointrIntro:not(.out)) #
   .btn,.btn-hero,.home-act-btn,.pt-card,.mc,.qe-btn,.qe-pill,.um-chip,.cert-rk-btn{transition:none !important}
 }
 
-/* Highlighted + New Lobby CTA (v3.32) */
+/* Highlighted + New Lobby CTA (v3.33) */
 .lob-pill.add{background:linear-gradient(135deg,var(--ac),var(--p-hi,#f59e0b)) !important;color:#111 !important;border-color:transparent !important;font-weight:900 !important;box-shadow:0 4px 14px rgba(var(--pg,212,175,55),0.36)}
 .lob-pill.add svg{stroke:#111 !important}
 
-/* === v3.32 Ultra-Smooth 60fps Mobile Engine === */
+/* === v3.33 Ultra-Smooth 60fps Mobile Engine === */
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body { overscroll-behavior-y: none; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 button, a, label.btn, .btn, .pill, .chip-tog, .lob-pill, .mc, .bnav button, .home-act-btn, .qd-btn, .sp-step, .tpl-card, .tcard {
@@ -6277,7 +6336,7 @@ function homeUI() {
       </div>`;
 
   const batchBanner = `<div class="batch-banner">
-    <div class="bb-l">${I.scan}<div><div class="bb-t">Have screenshots of several matches?</div><div class="bb-s">Scan M1, M2, M3… all at once on-device</div></div></div>
+    <div class="bb-l">${I.scan}<div><div class="bb-t">Have screenshots of several matches?</div><div class="bb-s">Scan M1, M2, M3… together with Fast AI + Slot List</div></div></div>
     <button type="button" class="btn sm p" style="flex:0 0 auto" onclick="openBatchScanModal()">Scan all</button>
   </div>`;
   return lobbyBar() + batchBanner +
@@ -6296,7 +6355,7 @@ function homeUI() {
         <button type="button" class="btn-hero grow" style="margin:0" onclick="nextMatch();tab='match';go();scanPage()">${I.scan} Smart Auto-Scan M${ni + 1}</button>
         <button type="button" class="btn" style="min-height:48px;padding:0 14px" onclick="tab='match';go()">${I.wrench} Manual</button>
       </div>
-      <div style="font-size:11px;color:var(--mu);margin-top:6px;text-align:center;font-weight:700">Drop lobby + match screenshots together — auto-detects teams &amp; kills</div>
+      <div style="font-size:11.5px;color:rgba(12,10,7,0.78);margin-top:7px;text-align:center;font-weight:800">Drop lobby + match screenshots together — auto-detects teams &amp; kills</div>
       <div class="mcs" style="margin-top:10px">${chips}</div>
     </div>` +
     `<div class="home-actions-4">
@@ -8905,7 +8964,13 @@ function rv() {
       const warnRow = r.ti < 0 || r.flag;
       return `<div style="padding:6px 0;border-bottom:1px solid var(--bd)"><div class="row" style="gap:6px"><input class="n-in" style="width:46px" type="number" min="1" aria-label="Rank" value="${r.place}" onchange="RV[${i}].place=Math.max(1,Math.round(+this.value||1));RV[${i}].flag=0;rv()"><input class="n-in" style="width:46px" type="number" min="0" aria-label="Kills" value="${r.kills}" onchange="rvEditKills(${i},this.value);rv()"><select class="grow" style="${warnRow ? "border-color:var(--p)" : ""}" onchange="RV[${i}].ti=+this.value;RV[${i}].flag=0;rv()"><option value="-1">— pick or add new —</option>${S.teams.map((t, j) => { const ls = window.__lastLobbySlots || []; const absent = ls.length >= 2 && !ls.includes(j + 1); return { t, j, l: absent || !!(teamStat(t) && teamStat(t).st === "left") }; }).filter(x => x.j === r.ti || !tk.has(x.j)).sort((a, b) => Number(a.l) - Number(b.l) || a.j - b.j).map(x => `<option value="${x.j}" ${x.j === r.ti ? "selected" : ""}>${esc(x.t)}${x.l ? " (LEFT)" : ""}</option>`).join("")}</select>${r.ti < 0 ? `<button type="button" class="btn sm p" onclick="addNewSquadMidMatch(${i})">+ New</button>` : ""}</div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;font-size:11px;color:var(--mu)"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.place === 1 ? `<b style="color:var(--p-hi)">★ ${winLbl}</b> · ` : ""}${ignTxt ? esc(ignTxt) : (r.info ? esc(r.info) : "Tap dropdown to confirm team")}</span><span style="flex:none;font-weight:700;color:var(--tx)">${pp}+${kp}=${tot} pts</span></div></div>`;
     }).join("") +
-    `<button type="button" class="btn p full" style="margin-top:10px" onclick="applyRV()">Apply to Match ${S.cur + 1}</button>`;
+    `<div class="rv-save-dock">
+      <div class="rv-sd-meta">
+        <div class="rv-sd-t">Match ${S.cur + 1} · ${RV.length} Squad${RV.length === 1 ? "" : "s"}</div>
+        <div class="rv-sd-s">${unmatchedCount ? `${unmatchedCount} unmatched · tap + New or pick slot` : `${RV.length - suspCount}/${RV.length} verified &amp; ready`}</div>
+      </div>
+      <button type="button" class="rv-sd-btn" onclick="applyRV()">${I.check} Save Match ${S.cur + 1}</button>
+    </div>`;
 }
 
 function rvEditKills(i, val) {
@@ -11466,7 +11531,7 @@ function renderUploadMapper() {
     </div>
     <div class="um-stage-wrap">
       <div class="um-canvas-box"><canvas id="umCv" style="${z > 1 ? `max-height:none;width:${Math.round(z * 100)}%` : ""}"></canvas></div>
-      <div class="um-status">${tb === "podium" ? "Drag the gold box on the poster to move 1ST / 2ND / 3RD · v3.32" : "Tap any column or drag the gold dots to align · v3.32"}</div>
+      <div class="um-status">${tb === "podium" ? "Drag the gold box on the poster to move 1ST / 2ND / 3RD · v3.33" : "Tap any column or drag the gold dots to align · v3.33"}</div>
     </div>
     <div class="um-body">${bodyHtml}</div>
     <div class="um-tabs">
@@ -16842,7 +16907,7 @@ function openScorerHelperPortal(cfg) {
 
 
 /* =========================================================
-   DROP 2 HOST OPERATIONS SUITE (v3.32)
+   DROP 2 HOST OPERATIONS SUITE (v3.33)
    ========================================================= */
 function openTeamAdjModal() {
   document.querySelectorAll('.modal-bg[data-ops-modal="1"]').forEach(e => e.remove());
