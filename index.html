@@ -544,8 +544,8 @@ body::before {
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(10px) saturate(160%);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
   box-shadow: inset 0 1px 0 var(--spec);
   transition: transform 0.15s var(--ease), border-color 0.2s, background 0.2s;
 }
@@ -593,8 +593,8 @@ html[data-pal="obsidian"] .pgh h1 {
   border-radius: var(--r-lg);
   padding: 16px;
   margin-bottom: 12px;
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  backdrop-filter: blur(10px) saturate(165%);
+  -webkit-backdrop-filter: blur(10px) saturate(165%);
   box-shadow:
     0 12px 32px rgba(0, 0, 0, 0.28),
     0 4px 16px rgba(var(--pg), 0.06),
@@ -718,8 +718,8 @@ html[data-pal="neon"] .btn-hero {
   border: 1px solid var(--bd);
   border-radius: var(--r-md);
   padding: 14px;
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(10px) saturate(150%);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
   box-shadow: inset 0 1px 0 var(--spec);
 }
 .kpi b {
@@ -754,8 +754,8 @@ html[data-pal="neon"] .btn-hero {
   flex-direction: column;
   gap: 4px;
   cursor: pointer;
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(10px) saturate(150%);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
   box-shadow: inset 0 1px 0 var(--spec);
   transition: transform 0.15s var(--ease), border-color 0.2s;
 }
@@ -881,8 +881,8 @@ html[data-pal="obsidian"] .leader-name { font-weight: 700; }
   border-radius: var(--r-md);
   background: var(--surface);
   border: 1px solid var(--bd);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 .seg button {
   flex: 1;
@@ -1793,8 +1793,8 @@ html[data-pal="obsidian"] .chn { font-weight: 700; }
   border-radius: var(--r-lg);
   background: var(--surface);
   border: 1px solid var(--bd);
-  backdrop-filter: blur(26px) saturate(180%);
-  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48), inset 0 1px 0 var(--spec);
   isolation: isolate;
 }
@@ -2878,7 +2878,7 @@ button:active { transform: scale(0.965); }
 #scanFx {
   position: fixed; inset: 0; z-index: 120;
   background: radial-gradient(circle at 50% 25%, color-mix(in srgb, var(--p-hi) 16%, #090907), #060605 78%);
-  backdrop-filter: blur(14px);
+  backdrop-filter: blur(10px);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   padding: 20px; text-align: center;
   animation: spFade 0.25s cubic-bezier(0.22, 1, 0.36, 1);
@@ -3430,7 +3430,7 @@ button, input, select, textarea {
 .pe-srch-btn:hover,.pe-srch-btn.on{background:color-mix(in srgb,var(--ac) 16%,rgba(255,255,255,.04));border-color:color-mix(in srgb,var(--ac) 55%,transparent);color:var(--ac);box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 14%,transparent)}
 .pe-srch-btn:active{transform:scale(.92)}
 .pe-srch-btn svg{width:16px;height:16px}
-.pe-srch-ov{position:absolute;top:58px;left:10px;right:10px;z-index:45;background:rgba(11,12,17,.96);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid color-mix(in srgb,var(--ac) 30%,rgba(255,255,255,.12));border-radius:16px;box-shadow:0 22px 54px rgba(0,0,0,.84),0 0 0 1px rgba(255,255,255,.04) inset;display:none;flex-direction:column;max-height:min(68vh,470px);overflow:hidden}
+.pe-srch-ov{position:absolute;top:58px;left:10px;right:10px;z-index:45;background:rgba(11,12,17,.96);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid color-mix(in srgb,var(--ac) 30%,rgba(255,255,255,.12));border-radius:16px;box-shadow:0 22px 54px rgba(0,0,0,.84),0 0 0 1px rgba(255,255,255,.04) inset;display:none;flex-direction:column;max-height:min(68vh,470px);overflow:hidden}
 .pe-srch-ov.open{display:flex;animation:peSrchIn .18s cubic-bezier(.16,1,.3,1)}
 @keyframes peSrchIn{from{opacity:0;transform:translateY(-8px) scale(.985)}to{opacity:1;transform:none}}
 .pe-srch-bar{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.02)}
@@ -4079,7 +4079,7 @@ body:has(.modal-bg, #peSheet.open, .pro-ed-sheet.open, #pointrIntro:not(.out)) #
 
 
 
-/* Quick-Edit Poster Dock & Match Scope Pills (v3.30) */
+/* Quick-Edit Poster Dock & Match Scope Pills (v3.32) */
 .qe-dock{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:0 0 10px}
 .qe-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 3px;border-radius:12px;border:1px solid var(--bd);background:var(--bg2);color:var(--tx);font-size:10.5px;font-weight:800;cursor:pointer;transition:transform .12s,border-color .15s,background .15s;-webkit-tap-highlight-color:transparent}
 .qe-btn svg{width:16px;height:16px;flex-shrink:0;opacity:.92}
@@ -4093,7 +4093,7 @@ body:has(.modal-bg, #peSheet.open, .pro-ed-sheet.open, #pointrIntro:not(.out)) #
 .qe-av{width:38px;height:38px;border-radius:10px;background:var(--bg3,rgba(255,255,255,.06));border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12.5px;color:var(--ac);overflow:hidden;flex-shrink:0}
 .qe-av img{width:100%;height:100%;object-fit:cover;display:block}
 
-/* Ultra-Smooth 60fps Native-Feel Motion System (v3.30) */
+/* Ultra-Smooth 60fps Native-Feel Motion System (v3.32) */
 @keyframes pmBgIn{from{opacity:0}to{opacity:1}}
 @keyframes pmSheetUp{from{opacity:0;transform:translate3d(0,22px,0) scale(.985)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
 @keyframes pmPageGlide{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
@@ -4113,10 +4113,41 @@ body:has(.modal-bg, #peSheet.open, .pro-ed-sheet.open, #pointrIntro:not(.out)) #
   .btn,.btn-hero,.home-act-btn,.pt-card,.mc,.qe-btn,.qe-pill,.um-chip,.cert-rk-btn{transition:none !important}
 }
 
-/* Highlighted + New Lobby CTA (v3.30) */
+/* Highlighted + New Lobby CTA (v3.32) */
 .lob-pill.add{background:linear-gradient(135deg,var(--ac),var(--p-hi,#f59e0b)) !important;color:#111 !important;border-color:transparent !important;font-weight:900 !important;box-shadow:0 4px 14px rgba(var(--pg,212,175,55),0.36)}
 .lob-pill.add svg{stroke:#111 !important}
+
+/* === v3.32 Ultra-Smooth 60fps Mobile Engine === */
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { overscroll-behavior-y: none; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+button, a, label.btn, .btn, .pill, .chip-tog, .lob-pill, .mc, .bnav button, .home-act-btn, .qd-btn, .sp-step, .tpl-card, .tcard {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:active:not(:disabled), .home-act-btn:active, .lob-pill:active, .chip-tog:active, .mc:active, .qd-btn:active, .bnav button:active {
+  transform: scale(0.965) translateZ(0);
+  transition: transform 100ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.top, .bnav, .modal-bg, .overlay {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+.modal-card, .overlay {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.team-slot-row, .tpl-card, .tcard, .step-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 92px;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
 </style>
+<link rel="preconnect" href="https://pointr-ai.bb316730.workers.dev" crossorigin>
+<link rel="dns-prefetch" href="https://pointr-ai.bb316730.workers.dev">
 </head>
 <body>
 <div id="pointrIntro" role="presentation" onclick="dismissPointrIntro()">
@@ -8099,8 +8130,8 @@ function renderScanOverlay() {
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--bd);margin-bottom:10px">
       <span style="font-size:11.5px;font-weight:800;color:var(--mut)">Scan Engine</span>
       <div class="row" style="gap:5px;margin:0">
-        <button type="button" class="chip-tog ${S.scanEngine !== "cloud" ? "on" : ""}" style="font-size:11px;padding:4px 10px" onclick="S.scanEngine='turbo';save();renderScanOverlay()">${I.zap} Turbo &lt;1s</button>
-        <button type="button" class="chip-tog ${S.scanEngine === "cloud" ? "on" : ""}" style="font-size:11px;padding:4px 10px" onclick="S.scanEngine='cloud';save();renderScanOverlay()">${I.scan} Cloud AI</button>
+        <button type="button" class="chip-tog ${S.scanEngine !== "turbo" ? "on" : ""}" style="font-size:11px;padding:4px 10px" onclick="S.scanEngine='cloud';save();renderScanOverlay()">${I.scan} Fast AI</button>
+        <button type="button" class="chip-tog ${S.scanEngine === "turbo" ? "on" : ""}" style="font-size:11px;padding:4px 10px" onclick="S.scanEngine='turbo';save();renderScanOverlay()">${I.zap} Offline &lt;1s</button>
       </div>
     </div>
     <div class="sp-steps">
@@ -8423,8 +8454,8 @@ async function readSS(forceCloud) {
   RV = [];
   if (lf.length) LBM = {};
   const isBgmi = S.game === "bgmi";
-  const wantTurbo = !forceCloud && S.scanEngine !== "cloud";
-  scanShow(fs, wantTurbo ? "Turbo <1s Scan" : "Cloud AI Scan");
+  const wantTurbo = !forceCloud && S.scanEngine === "turbo";
+  scanShow(fs, wantTurbo ? "Offline <1s Scan" : "Fast AI Scan");
   try {
     let nameSheet = null;
     let lobbySlots = [];
@@ -8595,7 +8626,23 @@ async function readSS(forceCloud) {
 }
 
 const POINTR_AI_WORKER = "https://pointr-ai.bb316730.workers.dev";
-async function fileToResizedB64(file, maxSide) {
+async function fileToResizedB64(file, maxSide, qual) {
+  const ms = maxSide || 920;
+  const q = qual || 0.66;
+  // Hardware-accelerated createImageBitmap path (3x faster on Android Chrome)
+  if (typeof createImageBitmap === "function" && file && typeof file.size === "number") {
+    try {
+      const bm = await createImageBitmap(file);
+      const sc = Math.min(1, ms / Math.max(bm.width || 1, bm.height || 1));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(bm.width * sc));
+      c.height = Math.max(1, Math.round(bm.height * sc));
+      c.getContext("2d").drawImage(bm, 0, 0, c.width, c.height);
+      if (bm.close) bm.close();
+      const url = c.toDataURL("image/jpeg", q);
+      return url.split(",")[1] || "";
+    } catch (_) {}
+  }
   return new Promise((resolve, reject) => {
     const rdr = new FileReader();
     rdr.onerror = () => reject(new Error("Could not read image"));
@@ -8603,12 +8650,12 @@ async function fileToResizedB64(file, maxSide) {
       const im = new Image();
       im.onerror = () => reject(new Error("Invalid image"));
       im.onload = () => {
-        const sc = Math.min(1, (maxSide || 1080) / Math.max(im.width, im.height));
+        const sc = Math.min(1, ms / Math.max(im.width, im.height));
         const c = document.createElement("canvas");
         c.width = Math.max(1, Math.round(im.width * sc));
         c.height = Math.max(1, Math.round(im.height * sc));
         c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
-        const url = c.toDataURL("image/jpeg", 0.74);
+        const url = c.toDataURL("image/jpeg", q);
         resolve(url.split(",")[1] || "");
       };
       im.src = rdr.result;
@@ -8616,18 +8663,46 @@ async function fileToResizedB64(file, maxSide) {
     rdr.readAsDataURL(file);
   });
 }
+function _dedupeFiles(arr) {
+  const seen = new Set(), out = [];
+  Array.from(arr || []).forEach(f => {
+    if (!f) return;
+    const key = (f.name || "") + ":" + (f.size || 0) + ":" + (f.lastModified || 0);
+    if (f.size && seen.has(key)) return;
+    seen.add(key);
+    out.push(f);
+  });
+  return out;
+}
+function _normCompactRows(parsed) {
+  const raw = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.r) ? parsed.r : (parsed && Array.isArray(parsed.rows) ? parsed.rows : []));
+  return raw.map(item => {
+    if (Array.isArray(item)) {
+      const pk = Array.isArray(item[4]) ? item[4].map(v => Math.max(0, Math.round(+v || 0))) : [];
+      return {
+        place: +item[0] || 0,
+        slot: +item[1] || 0,
+        team: String(item[2] || "").trim(),
+        players: Array.isArray(item[3]) ? item[3].map(x => String(x || "").trim()).filter(Boolean).slice(0, 4) : [],
+        pk,
+        kills: pk.reduce((a, b) => a + b, 0)
+      };
+    }
+    return item;
+  }).filter(r => r && (+r.place || 0) >= 1);
+}
 async function aiWorkerScan(files, lobbyFiles) {
-  const endList = Array.from(files || []).slice(0, 12);
-  const lobList = Array.from(lobbyFiles || []).slice(0, 6);
+  const endList = _dedupeFiles(files).slice(0, 12);
+  const lobList = _dedupeFiles(lobbyFiles).slice(0, 6);
   if (!endList.length) return { rows: [], lobbyMap: {} };
-  const gameName = S.game === "bgmi" ? "BGMI / PUBG Mobile" : "Free Fire";
+  const gameName = S.game === "bgmi" ? "BGMI" : "Free Fire";
   const teamList = (S.teams || []).map((t, i) => {
-    const ros = (S.ro && Array.isArray(S.ro[t]) && S.ro[t].length) ? ` (${S.ro[t].slice(0, 4).join("/")})` : "";
-    return `Slot ${i + 1}: ${t}${ros}`;
-  }).join("; ");
+    const ros = (S.ro && Array.isArray(S.ro[t]) && S.ro[t].length) ? `(${S.ro[t].slice(0, 4).join("/")})` : "";
+    return `${i + 1}:${t}${ros}`;
+  }).join(",");
 
   const callBatch = async (promptText, batchFiles) => {
-    const b64List = await Promise.all(batchFiles.map(f => fileToResizedB64(f, 1080)));
+    const b64List = await Promise.all(batchFiles.map(f => fileToResizedB64(f, 920, 0.66)));
     const parts = [{ text: promptText }];
     b64List.forEach(b64 => { if (b64) parts.push({ inline_data: { mime_type: "image/jpeg", data: b64 } }); });
     const body = JSON.stringify({
@@ -8635,16 +8710,16 @@ async function aiWorkerScan(files, lobbyFiles) {
       generationConfig: {
         responseMimeType: "application/json",
         temperature: 0,
-        maxOutputTokens: 2048,
+        maxOutputTokens: 1400,
         thinkingConfig: { thinkingBudget: 0 }
       }
     });
-    // Instant path: gemini-2.5-flash-lite with thinkingBudget:0 (~1.5-3s), auto-fallback to gemini-2.5-flash (thinkingBudget:0)
+    // Ultra-fast path: gemini-2.5-flash-lite + thinkingBudget:0 + 920px JPEG + compact JSON (~2-4s)
     const models = ["gemini-2.5-flash-lite", "gemini-2.5-flash"];
     let res;
     for (let mi = 0; mi < models.length; mi++) {
       const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-      const tid = ctrl ? setTimeout(() => ctrl.abort(), 16000) : 0;
+      const tid = ctrl ? setTimeout(() => ctrl.abort(), 14000) : 0;
       try {
         res = await fetch(POINTR_AI_WORKER + "?model=" + models[mi], {
           method: "POST",
@@ -8664,7 +8739,7 @@ async function aiWorkerScan(files, lobbyFiles) {
         if (tid) clearTimeout(tid);
       }
       if (res && res.ok) break;
-      if (mi < models.length - 1) await new Promise(r => setTimeout(r, 600));
+      if (mi < models.length - 1) await new Promise(r => setTimeout(r, 400));
     }
     if (!res || !res.ok) throw new Error("Smart AI is busy right now. Try again in a moment.");
     const data = await res.json();
@@ -8678,18 +8753,19 @@ async function aiWorkerScan(files, lobbyFiles) {
     }
   };
 
-  // Fast single-call path when total images <= 4 (cuts mobile scan time in half!)
+  // Fast single-call path when total images <= 4
   const lobbyMap = {};
   if (lobList.length && (endList.length + lobList.length <= 4)) {
-    const combinedPrompt = `You are given ${lobList.length} LOBBY screenshot(s) followed by ${endList.length} MATCH-END result screenshot(s) for ${gameName}. Match players from the lobby slots to the match-end placements. Return ONLY valid JSON: {"slots":[{"slot":1,"players":["IGN1","IGN2"]}],"rows":[{"place":1,"slot":0,"team":"exact matched team name or blank","players":["IGN1","IGN2","IGN3","IGN4"],"pk":[3,2,1,0],"kills":6}]}. Known teams & rosters: ${teamList}. RULES: (1) place=1 MUST be the exact BOOYAH/WWCD/#1 winner row. (2) Set "slot" ONLY to the lobby slot number where those exact players were seated; NEVER copy place into slot. (3) Set "team" ONLY if IGNs/tags clearly match a known team, else "". (4) Read ONLY KILLS/ELIMINATIONS (small integers 0-15 per player, kills = sum of pk). NEVER read Damage, Survival Time, Placement Points, or Total Points as kills.`;
+    const combinedPrompt = `${gameName}: ${lobList.length} lobby + ${endList.length} result image(s). Return ONLY compact JSON {"s":[[slot,["IGN1","IGN2"]]],"r":[[place,slot,"matchedTeamOrBlank",["IGN1","IGN2","IGN3","IGN4"],[k1,k2,k3,k4]]]}. Teams:${teamList}. Rules: place=1 is BOOYAH/WWCD; slot=lobby slot only (0 if unknown, never copy place); k=kills/eliminations only (0-15 each, never damage/points).`;
     const parsed = await callBatch(combinedPrompt, lobList.concat(endList));
-    const slots = Array.isArray(parsed && parsed.slots) ? parsed.slots : [];
+    const slots = Array.isArray(parsed && parsed.s) ? parsed.s : (Array.isArray(parsed && parsed.slots) ? parsed.slots : []);
     slots.forEach(s => {
-      const num = +s.slot || 0;
-      const pls = Array.isArray(s.players) ? s.players.map(x => String(x || "").trim()).filter(Boolean).slice(0, 4) : [];
+      const num = Array.isArray(s) ? (+s[0] || 0) : (+s.slot || 0);
+      const rawP = Array.isArray(s) ? s[1] : s.players;
+      const pls = Array.isArray(rawP) ? rawP.map(x => String(x || "").trim()).filter(Boolean).slice(0, 4) : [];
       if (num >= 1 && pls.length) lobbyMap[num] = pls;
     });
-    const rows = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.rows) ? parsed.rows : []);
+    const rows = _normCompactRows(parsed);
     const byP = {};
     rows.forEach(r => { const p = +r.place || 0; if (p >= 1 && !byP[p]) byP[p] = r; });
     return { rows: Object.values(byP).sort((a, b) => (+a.place || 0) - (+b.place || 0)), lobbyMap };
@@ -8719,20 +8795,22 @@ async function aiWorkerScan(files, lobbyFiles) {
   const batchJobs = [];
   for (let i = 0; i < endList.length; i += 4) batchJobs.push(endList.slice(i, i + 4));
   const batchResults = await Promise.all(batchJobs.map(batch => {
-    const prompt = `These ${gameName} screenshot(s) may include LOBBY/SLOT-LIST images AND/OR MATCH-END result images together. Auto-detect each image type! Return ONLY valid JSON: {"slots":[{"slot":1,"team":"clan/team name if visible","players":["IGN1","IGN2"]}],"rows":[{"place":1,"slot":0,"team":"matched known team OR detected clan tag/squad name","players":["IGN1","IGN2","IGN3","IGN4"],"pk":[3,2,1,0],"kills":6}]}. Known teams: ${teamList}.${lobHint} RULES: (1) If any image is a lobby/slot list, put its numbered slots in "slots" and match those players to "rows". (2) place=1 MUST be the exact BOOYAH/WWCD/#1 winner. (3) Set "team" to the matched Known team if found; if Known teams are generic placeholders ("Team 1", "Slot 1"), extract the squad's real clan tag or lead player tag into "team". (4) Read ONLY KILLS/ELIMINATIONS (0-15 per player, kills = sum of pk). NEVER read Damage/Survival/Total as kills.`;
+    const prompt = `${gameName}: Read ALL teams (both left 1-5 & right 6-12 columns). Auto-detect lobby/slot & match-end images. Return ONLY compact JSON {"s":[[slot,"team",["IGN1","IGN2"]]],"r":[[place,slot,"matchedTeamOrClanTag",["IGN1","IGN2","IGN3","IGN4"],[k1,k2,k3,k4]]]}. Teams:${teamList}.${lobHint} Rules: place=1 is BOOYAH/WWCD; slot=lobby slot only (0 if unknown, never copy place); k=kills/eliminations only (0-15 each, never damage/points).`;
     return callBatch(prompt, batch);
   }));
   batchResults.forEach(parsed => {
-    const slots = Array.isArray(parsed && parsed.slots) ? parsed.slots : [];
+    const slots = Array.isArray(parsed && parsed.s) ? parsed.s : (Array.isArray(parsed && parsed.slots) ? parsed.slots : []);
     slots.forEach(s => {
-      const num = +s.slot || 0;
-      const pls = Array.isArray(s.players) ? s.players.map(x => String(x || "").trim()).filter(Boolean).slice(0, 4) : [];
+      const num = Array.isArray(s) ? (+s[0] || 0) : (+s.slot || 0);
+      const sTeam = Array.isArray(s) ? (typeof s[1] === "string" ? s[1] : "") : (s.team || "");
+      const rawP = Array.isArray(s) ? (Array.isArray(s[2]) ? s[2] : (Array.isArray(s[1]) ? s[1] : [])) : s.players;
+      const pls = Array.isArray(rawP) ? rawP.map(x => String(x || "").trim()).filter(Boolean).slice(0, 4) : [];
       if (num >= 1 && pls.length) lobbyMap[num] = pls;
-      if (num >= 1 && s.team && S.teams[num - 1] && /^(Team|Squad|Duo|Player|Slot)\s+\d+$/i.test(String(S.teams[num - 1]).trim())) {
-        S.teams[num - 1] = String(s.team).trim().slice(0, 28);
+      if (num >= 1 && sTeam && S.teams[num - 1] && /^(Team|Squad|Duo|Player|Slot)\s+\d+$/i.test(String(S.teams[num - 1]).trim())) {
+        S.teams[num - 1] = String(sTeam).trim().slice(0, 28);
       }
     });
-    const rows = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.rows) ? parsed.rows : []);
+    const rows = _normCompactRows(parsed);
     rows.forEach(r => {
       const p = +r.place || 0;
       if (p >= 1) {
@@ -10604,7 +10682,7 @@ function renderProEditorSheet(focusHint) {
 
 /* Custom Blank Template Calibration & Finished Poster Rewrite */
 function sl(l, k, mn, mx, st) {
-  return `<label class="flab">${l}: <span class="mono" id="v_${k}">${S.cal[k]}</span></label><input type="range" min="${mn}" max="${mx}" step="${st}" value="${S.cal[k]}" oninput="S.cal['${k}']=+this.value;document.getElementById('v_${k}').textContent=this.value;save();draw()">`;
+  return `<label class="flab">${l}: <span class="mono" id="v_${k}">${S.cal[k]}</span></label><input type="range" min="${mn}" max="${mx}" step="${st}" value="${S.cal[k]}" oninput="S.cal['${k}']=+this.value;document.getElementById('v_${k}').textContent=this.value;saveDebounced();draw()">`;
 }
 function buildColsFromMeta(meta) {
   const hideRank = !!(meta && meta.hideRank);
@@ -11388,7 +11466,7 @@ function renderUploadMapper() {
     </div>
     <div class="um-stage-wrap">
       <div class="um-canvas-box"><canvas id="umCv" style="${z > 1 ? `max-height:none;width:${Math.round(z * 100)}%` : ""}"></canvas></div>
-      <div class="um-status">${tb === "podium" ? "Drag the gold box on the poster to move 1ST / 2ND / 3RD · v3.30" : "Tap any column or drag the gold dots to align · v3.30"}</div>
+      <div class="um-status">${tb === "podium" ? "Drag the gold box on the poster to move 1ST / 2ND / 3RD · v3.32" : "Tap any column or drag the gold dots to align · v3.32"}</div>
     </div>
     <div class="um-body">${bodyHtml}</div>
     <div class="um-tabs">
@@ -15014,8 +15092,8 @@ function openBatchScanModal() {
     <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px">
       <div style="font-size:12px;font-weight:800;color:var(--tx)">2. Match Screenshots</div>
       <div class="row" style="gap:4px;margin:0">
-        <button type="button" class="chip-tog ${S.scanEngine !== "cloud" ? "on" : ""}" id="bsEngTurbo" style="font-size:10.5px;padding:3px 8px">${I.zap} Turbo &lt;1s</button>
-        <button type="button" class="chip-tog ${S.scanEngine === "cloud" ? "on" : ""}" id="bsEngCloud" style="font-size:10.5px;padding:3px 8px">${I.scan} Cloud AI</button>
+        <button type="button" class="chip-tog ${S.scanEngine !== "turbo" ? "on" : ""}" id="bsEngCloud" style="font-size:10.5px;padding:3px 8px">${I.scan} Fast AI</button>
+        <button type="button" class="chip-tog ${S.scanEngine === "turbo" ? "on" : ""}" id="bsEngTurbo" style="font-size:10.5px;padding:3px 8px">${I.zap} Offline &lt;1s</button>
       </div>
     </div>
     <label class="flab" style="margin-top:2px">Optional: In-Game Lobby Screenshot (applies to all matches)</label>
@@ -15033,8 +15111,8 @@ function openBatchScanModal() {
   ov.querySelector("#bsCancel").onclick = close;
   const bsEngTurbo = ov.querySelector("#bsEngTurbo"), bsEngCloud = ov.querySelector("#bsEngCloud");
   const syncBsEng = () => {
-    if (bsEngTurbo) bsEngTurbo.classList.toggle("on", S.scanEngine !== "cloud");
-    if (bsEngCloud) bsEngCloud.classList.toggle("on", S.scanEngine === "cloud");
+    if (bsEngCloud) bsEngCloud.classList.toggle("on", S.scanEngine !== "turbo");
+    if (bsEngTurbo) bsEngTurbo.classList.toggle("on", S.scanEngine === "turbo");
   };
   if (bsEngTurbo) bsEngTurbo.onclick = () => { S.scanEngine = "turbo"; save(); syncBsEng(); };
   if (bsEngCloud) bsEngCloud.onclick = () => { S.scanEngine = "cloud"; save(); syncBsEng(); };
@@ -15098,7 +15176,7 @@ function openBatchScanModal() {
       try {
         let out = null;
         const localFn = S.game === "bgmi" ? window.bgmiScan : window.ffScan;
-        if (S.scanEngine !== "cloud" && localFn) {
+        if (S.scanEngine === "turbo" && localFn) {
           try {
             const loc = await localFn(job.files, jIdx === 0 ? lf : []);
             if (loc && loc.rows && loc.rows.length >= 2) out = loc;
@@ -15724,7 +15802,7 @@ function openRegModal(tabName) {
           <div class="stepper"><button type="button" onclick="const r=ensureRegCfg().R;r.sessions=Math.max(1,(+r.sessions||1)-1);save();window._regRerender()">−</button><b>${R.sessions}</b><button type="button" onclick="const r=ensureRegCfg().R;r.sessions=Math.min(6,(+r.sessions||1)+1);save();window._regRerender()">+</button></div>
         </div>
         <label class="flab">WhatsApp Group Link (Confirmed Teams Only)</label>
-        <input value="${esc(R.waGroup || "")}" placeholder="https://chat.whatsapp.com/..." oninput="ensureRegCfg().R.waGroup=this.value;save()">`;
+        <input value="${esc(R.waGroup || "")}" placeholder="https://chat.whatsapp.com/..." oninput="ensureRegCfg().R.waGroup=this.value;saveDebounced()">`;
     } else if (rt === "rules") {
       body = `
         <label class="flab" style="margin-top:0">Player In-Game Names</label>
@@ -15767,12 +15845,12 @@ function openRegModal(tabName) {
         ${R.isPaid ? `
           <div style="padding:11px;border-radius:14px;background:var(--surface-2);border:1px solid color-mix(in srgb,var(--p-hi) 38%,var(--bd));margin-bottom:8px">
             <div class="row" style="gap:8px;margin-bottom:6px">
-              <div class="grow"><label class="flab" style="margin-top:0">Entry Fee</label><input value="${esc(R.entryFee || "")}" placeholder="e.g. ₹20 or ₹50" oninput="ensureRegCfg().R.entryFee=this.value;save()"></div>
-              <div class="grow"><label class="flab" style="margin-top:0">Pay To (Org / Host)</label><input value="${esc(R.payName || "")}" placeholder="e.g. Uw eSports" oninput="ensureRegCfg().R.payName=this.value;save()"></div>
+              <div class="grow"><label class="flab" style="margin-top:0">Entry Fee</label><input value="${esc(R.entryFee || "")}" placeholder="e.g. ₹20 or ₹50" oninput="ensureRegCfg().R.entryFee=this.value;saveDebounced()"></div>
+              <div class="grow"><label class="flab" style="margin-top:0">Pay To (Org / Host)</label><input value="${esc(R.payName || "")}" placeholder="e.g. Uw eSports" oninput="ensureRegCfg().R.payName=this.value;saveDebounced()"></div>
             </div>
             <div class="row" style="gap:8px;margin-bottom:6px">
-              <div class="grow"><label class="flab" style="margin-top:0">Name Shown on UPI App</label><input value="${esc(R.payUpiName || "")}" placeholder="e.g. Bhanu Tej (bank name)" oninput="ensureRegCfg().R.payUpiName=this.value;save()"></div>
-              <div class="grow"><label class="flab" style="margin-top:0">Your UPI ID</label><input value="${esc(R.payUpi || "")}" placeholder="e.g. yourname@ybl" oninput="ensureRegCfg().R.payUpi=this.value;save()"></div>
+              <div class="grow"><label class="flab" style="margin-top:0">Name Shown on UPI App</label><input value="${esc(R.payUpiName || "")}" placeholder="e.g. Bhanu Tej (bank name)" oninput="ensureRegCfg().R.payUpiName=this.value;saveDebounced()"></div>
+              <div class="grow"><label class="flab" style="margin-top:0">Your UPI ID</label><input value="${esc(R.payUpi || "")}" placeholder="e.g. yourname@ybl" oninput="ensureRegCfg().R.payUpi=this.value;saveDebounced()"></div>
             </div>
             <label class="flab" style="margin-top:2px">Payment Deadline</label>
             <div class="chip-tog-row" style="margin:4px 0 6px">
@@ -15781,7 +15859,7 @@ function openRegModal(tabName) {
               ).join("")}
               <button type="button" class="chip-tog" onclick="const i=document.getElementById('rgPayDlInp');if(i){i.focus();i.select();}">Custom…</button>
             </div>
-            <input id="rgPayDlInp" value="${esc(R.payDeadline || "")}" placeholder="Type custom deadline (e.g. Pay before 6:30 PM)" oninput="ensureRegCfg().R.payDeadline=this.value;save()">
+            <input id="rgPayDlInp" value="${esc(R.payDeadline || "")}" placeholder="Type custom deadline (e.g. Pay before 6:30 PM)" oninput="ensureRegCfg().R.payDeadline=this.value;saveDebounced()">
             <label class="flab" style="margin-top:6px">Payment Note / Rules (Shown under QR)</label>
             <div class="chip-tog-row" style="margin:4px 0 6px">
               ${["Write Team Name in UPI remark","No refunds after slot confirmation","Write Team Name in remark · No refunds","Send payment screenshot on WhatsApp"].map(p =>
@@ -15789,7 +15867,7 @@ function openRegModal(tabName) {
               ).join("")}
               <button type="button" class="chip-tog" onclick="const i=document.getElementById('rgPayNoteInp');if(i){i.focus();i.select();}">Custom…</button>
             </div>
-            <input id="rgPayNoteInp" value="${esc(R.payNote || "")}" placeholder="Type custom payment note…" oninput="ensureRegCfg().R.payNote=this.value;save()">
+            <input id="rgPayNoteInp" value="${esc(R.payNote || "")}" placeholder="Type custom payment note…" oninput="ensureRegCfg().R.payNote=this.value;saveDebounced()">
             <label class="flab" style="margin-top:8px">Your Payment QR Code</label>
             <div class="row" style="gap:10px;align-items:center;margin-top:4px">
               ${R.payQr ? `<img src="${R.payQr}" alt="QR" style="width:68px;height:68px;border-radius:10px;background:#fff;padding:3px;border:1px solid var(--bd);flex:none">` : ""}
@@ -15801,17 +15879,17 @@ function openRegModal(tabName) {
           </div>
         ` : ""}
         <div class="row" style="gap:8px;margin-top:6px">
-          <div class="grow"><label class="flab" style="margin-top:0">Prize Pool</label><input value="${esc(R.prize || "")}" placeholder="e.g. ₹10,000" oninput="ensureRegCfg().R.prize=this.value;save()"></div>
+          <div class="grow"><label class="flab" style="margin-top:0">Prize Pool</label><input value="${esc(R.prize || "")}" placeholder="e.g. ₹10,000" oninput="ensureRegCfg().R.prize=this.value;saveDebounced()"></div>
           <div style="width:92px"><label class="flab" style="margin-top:0">Currency</label><select onchange="ensureRegCfg().R.currency=this.value;save()"><option ${R.currency==="INR"?"selected":""}>INR</option><option ${R.currency==="USD"?"selected":""}>USD</option></select></div>
         </div>
         <label class="flab">Description &amp; Rules</label>
-        <textarea rows="2" placeholder="1. No emulators · 2. Room ID 15m before · 3. Teaming = ban" oninput="ensureRegCfg().R.rules=this.value;save()">${esc(R.rules || "")}</textarea>
+        <textarea rows="2" placeholder="1. No emulators · 2. Room ID 15m before · 3. Teaming = ban" oninput="ensureRegCfg().R.rules=this.value;saveDebounced()">${esc(R.rules || "")}</textarea>
         <div class="row" style="gap:8px;margin-top:6px">
-          <div class="grow"><label class="flab" style="margin-top:0">Presented By (Org)</label><input value="${esc(R.pubOrg || "")}" placeholder="Your Org Name" oninput="ensureRegCfg().R.pubOrg=this.value;save()"></div>
-          <div class="grow"><label class="flab" style="margin-top:0">Host WhatsApp</label><input value="${esc(R.pubWa || "")}" placeholder="+91..." oninput="ensureRegCfg().R.pubWa=this.value;save()"></div>
+          <div class="grow"><label class="flab" style="margin-top:0">Presented By (Org)</label><input value="${esc(R.pubOrg || "")}" placeholder="Your Org Name" oninput="ensureRegCfg().R.pubOrg=this.value;saveDebounced()"></div>
+          <div class="grow"><label class="flab" style="margin-top:0">Host WhatsApp</label><input value="${esc(R.pubWa || "")}" placeholder="+91..." oninput="ensureRegCfg().R.pubWa=this.value;saveDebounced()"></div>
         </div>
         <label class="flab">Co-Manager Emails (comma separated)</label>
-        <input value="${esc((R.managers || []).join(", "))}" placeholder="manager@gmail.com" oninput="ensureRegCfg().R.managers=this.value.split(',').map(x=>x.trim()).filter(Boolean);save()">`;
+        <input value="${esc((R.managers || []).join(", "))}" placeholder="manager@gmail.com" oninput="ensureRegCfg().R.managers=this.value.split(',').map(x=>x.trim()).filter(Boolean);saveDebounced()">`;
     } else {
       const stTab = window._regListTab || "approved";
       const confList = R.entries.map((e, i) => ({ e, i })).filter(x => x.e.status === "approved");
@@ -16764,7 +16842,7 @@ function openScorerHelperPortal(cfg) {
 
 
 /* =========================================================
-   DROP 2 HOST OPERATIONS SUITE (v3.30)
+   DROP 2 HOST OPERATIONS SUITE (v3.32)
    ========================================================= */
 function openTeamAdjModal() {
   document.querySelectorAll('.modal-bg[data-ops-modal="1"]').forEach(e => e.remove());
