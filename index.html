@@ -3485,15 +3485,15 @@ button, input, select, textarea {
 .pv-slide-r{animation:pvSlideFromLeft .24s cubic-bezier(.22,1,.36,1) both}
 
 .pro-ed-wrap{position:fixed;inset:0;z-index:9990;background:#07080b;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;animation:pvZoomIn .2s cubic-bezier(.22,1,.36,1) both}
-.pro-ed-top{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:rgba(12,13,18,.96);border-bottom:1px solid var(--bd);z-index:5}
-.pro-ed-top .pe-mid{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;min-width:0;overflow:hidden;text-align:center}.pro-ed-top #peDiscardBtn,.pro-ed-top #peSaveBtn{flex:0 0 auto;white-space:nowrap}
-.pro-ed-top .pe-ttl{font-size:13px;font-weight:900;color:#fff;letter-spacing:.02em}
-.pro-ed-top .pe-sel{font-size:11px;font-weight:800;color:var(--ac);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}
+.pro-ed-top{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;background:rgba(12,13,18,.96);border-bottom:1px solid var(--bd);z-index:5}
+.pro-ed-top .pe-mid{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;min-width:0;overflow:hidden;text-align:center;padding:0 2px}.pro-ed-top #peDiscardBtn,.pro-ed-top #peSaveBtn{flex:0 0 auto;white-space:nowrap}
+.pro-ed-top .pe-ttl{display:block;width:100%;max-width:100%;font-size:12.5px;font-weight:900;color:#fff;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pro-ed-top .pe-sel{display:block;width:100%;max-width:100%;font-size:10.5px;font-weight:700;color:var(--ac);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pro-ed-stage{flex:0 0 46vh;min-height:240px;max-height:52vh;position:relative;display:flex;align-items:center;justify-content:center;padding:10px 14px 26px;background:radial-gradient(circle at 50% 45%,#171923 0%,#07080b 75%);overflow:hidden;touch-action:none;user-select:none}
 .pro-ed-stage canvas{max-height:100%;max-width:100%;width:auto;height:100%;border-radius:12px;box-shadow:0 16px 44px rgba(0,0,0,.78),0 0 0 1px rgba(255,255,255,.12);cursor:pointer;display:block}
-.pro-ed-tip{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:800;color:rgba(255,255,255,.68);background:rgba(0,0,0,.65);padding:3px 10px;border-radius:999px;white-space:nowrap;pointer-events:none;border:1px solid rgba(255,255,255,.1)}
+.pro-ed-tip{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;font-size:10px;font-weight:800;color:rgba(255,255,255,.68);background:rgba(0,0,0,.65);padding:3px 10px;border-radius:999px;white-space:nowrap;pointer-events:none;border:1px solid rgba(255,255,255,.1)}
 .pro-ed-sheet{flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px 18px;background:var(--bg);border-top:1px solid var(--bd)}
-.pro-ed-dock{flex:0 0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 10px calc(10px + env(safe-area-inset-bottom,0px));background:rgba(12,13,18,.98);border-top:1px solid var(--bd)}.pe-subpills{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 14px;padding:4px;background:rgba(255,255,255,.04);border:1px solid var(--bd);border-radius:12px}.pe-subpills button{padding:8px 4px;border:none;border-radius:9px;background:transparent;color:var(--mu);font-size:11.5px;font-weight:800;cursor:pointer;transition:background .15s,color .15s}.pe-subpills button.on{background:var(--p);color:#09090b}
+.pro-ed-dock{flex:0 0 auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:2px;padding:6px 6px calc(8px + env(safe-area-inset-bottom,0px));background:rgba(12,13,18,.98);border-top:1px solid var(--bd)}.pe-subpills{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 14px;padding:4px;background:rgba(255,255,255,.04);border:1px solid var(--bd);border-radius:12px}.pe-subpills button{padding:8px 4px;border:none;border-radius:9px;background:transparent;color:var(--mu);font-size:11.5px;font-weight:800;cursor:pointer;transition:background .15s,color .15s}.pe-subpills button.on{background:var(--p);color:#09090b}
 .pro-ed-dock button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--mu);font-size:10px;font-weight:800;cursor:pointer;transition:background .15s ease,color .15s ease,transform .12s ease}
 .pro-ed-dock button:active{transform:scale(.94)}
 .pro-ed-dock button.on{background:color-mix(in srgb,var(--ac) 18%,transparent);border-color:color-mix(in srgb,var(--ac) 45%,transparent);color:var(--ac)}
@@ -4164,7 +4164,7 @@ body:has(.as-screen) .main { padding-bottom: 14px !important; }
 .qe-scope-rail::-webkit-scrollbar{display:none}
 .qe-pill{flex:0 0 auto;padding:6px 12px;border-radius:99px;border:1px solid var(--bd);background:var(--bg2);color:var(--mu);font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap}
 .qe-pill.on{background:var(--ac);color:#111;border-color:var(--ac)}
-.qe-logo-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:12px;border:1px solid var(--bd);background:var(--bg2);margin-bottom:7px}
+.qe-logo-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:12px;border:1px solid var(--bd);background:var(--bg2);margin-bottom:7px}.qe-logo-row .qe-info{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:10px}.qe-logo-row .qe-acts{flex:0 0 auto;display:flex;align-items:center;gap:6px}.qe-logo-row .qe-acts .btn{width:auto!important;flex:0 0 auto!important;min-height:34px;padding:0 11px;font-size:12px;white-space:nowrap}.qe-rm-btn{background:rgba(239,68,68,.12)!important;border-color:rgba(239,68,68,.36)!important;color:#fca5a5!important}
 .qe-av{width:38px;height:38px;border-radius:10px;background:var(--bg3,rgba(255,255,255,.06));border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12.5px;color:var(--ac);overflow:hidden;flex-shrink:0}
 .qe-av img{width:100%;height:100%;object-fit:cover;display:block}
 
@@ -5675,7 +5675,7 @@ table.tbl tr:first-child td {
 /* Restore crisp 7-tab single-row Poster Editor dock */
 .pro-ed-dock {
   display: grid !important;
-  grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
   gap: 2px !important;
   padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
 }
@@ -5753,7 +5753,7 @@ table.tbl tr:first-child td {
 }
 .pro-ed-dock {
   display: grid !important;
-  grid-template-columns: repeat(5, 1fr) !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
   gap: 4px !important;
   padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
 }
@@ -13775,7 +13775,7 @@ function openProEditor(initTab) {
       <button type="button" class="btn sm" id="peDiscardBtn" style="min-height:36px;padding:0 10px;white-space:nowrap;flex-shrink:0">${I.x} Close</button>
       <div class="pe-mid">
         <div class="pe-ttl">${esc(window._activeColItem ? window._activeColItem.name : ((TPL[S.tpl] || {}).n || "Poster"))}</div>
-        <div class="pe-sel" id="peSelLab">${window._activeColItem ? "Brand updates all · Visuals update this copy" : "Applies to all templates · No copy needed"}</div>
+        <div class="pe-sel" id="peSelLab">${window._activeColItem ? "Brand · Live copy style" : "Live brand & style"}</div>
       </div>
       <div class="pe-top-r">
         <button type="button" class="pe-srch-btn" id="peSearchBtn" aria-label="Search editor settings" title="Search settings">${I.search}</button>
@@ -14385,7 +14385,7 @@ function renderProEditorSheet(focusHint) {
     sh.innerHTML = `
       <div class="row" style="justify-content:space-between;align-items:center;margin:0 0 8px">
         <div class="pe-sec" style="margin:0">Text &amp; Brand</div>
-        <button type="button" class="btn sm" style="min-height:30px;padding:0 10px;font-size:11.5px" onclick="closeProEditor(true);tab='match';go()">Edit Teams &amp; Points →</button>
+        <button type="button" class="btn sm" style="width:auto;flex:0 0 auto;min-height:30px;padding:0 11px;font-size:11.5px;white-space:nowrap" onclick="closeProEditor(true);tab='match';go()">Edit Teams &amp; Points</button>
       </div>
       <label class="flab" style="margin-top:4px">Main Heading</label>
       <input id="edHeadInp" value="${esc(S.ph || S.title)}" placeholder="e.g. PAID SCRIM" oninput="S.ph=this.value;edRedraw();updateProEdHeader()">
@@ -22690,6 +22690,16 @@ function openPosterUploadSheet() {
   document.body.appendChild(ov);
 }
 
+function removeTeamLogoQuick(ti) {
+  if (ti < 0 || ti >= S.teams.length) return;
+  LGP = LGP.filter(p => p.ti !== ti);
+  delete LG[ti];
+  lgSync(); save(); draw();
+  if (typeof edRedraw === "function" && document.getElementById("edCv")) edRedraw();
+  if (typeof uiToast === "function") uiToast("Team logo removed");
+  openPosterQuickSheet("logos");
+}
+
 function pickTeamLogoQuick(ti, inp) {
   const f = inp && inp.files && inp.files[0];
   if (!f || ti < 0 || ti >= S.teams.length) return;
@@ -22807,8 +22817,8 @@ function openPosterQuickSheet(mode) {
         <div class="qe-av">${LOGO && LOGO.src ? `<img src="${LOGO.src}" alt="Org">` : "ORG"}</div>
         <div style="min-width:0"><div style="font-weight:900;font-size:13px">Your Org Logo</div><div style="font-size:11px;color:var(--mu)">Shown on all posters &amp; slot lists</div></div>
       </div>
-      <div class="row" style="gap:6px">
-        ${LOGO ? `<button type="button" class="btn sm" onclick="clrImg('pmlogo');openPosterQuickSheet('logos')">Clear</button>` : ""}
+      <div class="qe-acts">
+        ${LOGO ? `<button type="button" class="btn sm qe-rm-btn" onclick="clrImg('pmlogo');if(typeof edRedraw==='function'&&document.getElementById('edCv'))edRedraw();openPosterQuickSheet('logos')">Remove</button>` : ""}
         <button type="button" class="btn sm p" onclick="document.getElementById('quickUpLogo').click()">${LOGO ? "Change" : "Add"}</button>
       </div>
     </div>`;
@@ -22816,12 +22826,15 @@ function openPosterQuickSheet(mode) {
       const p = LGP.find(q => q.ti === ti);
       const init = (nm || "T").replace(/[^A-Za-z0-9 ]/g, "").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase() || ("T" + (ti + 1));
       return `<div class="qe-logo-row">
-        <div class="row" style="gap:10px;align-items:center;min-width:0">
+        <div class="qe-info">
           <div class="qe-av">${p && p.url ? `<img src="${p.url}" alt="">` : esc(init)}</div>
-          <div style="min-width:0"><div style="font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(nm)}</div><div style="font-size:11px;color:var(--mu)">Slot ${ti + 1}</div></div>
+          <div style="min-width:0;flex:1 1 auto"><div style="font-weight:800;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(nm)}</div><div style="font-size:11px;color:var(--mu)">Slot ${ti + 1}</div></div>
         </div>
         <input id="qeTL_${ti}" type="file" accept="image/*" style="display:none" onchange="pickTeamLogoQuick(${ti},this)">
-        <button type="button" class="btn sm ${p ? "" : "p"}" onclick="document.getElementById('qeTL_${ti}').click()">${p ? "Change" : "Add"}</button>
+        <div class="qe-acts">
+          ${p ? `<button type="button" class="btn sm qe-rm-btn" onclick="removeTeamLogoQuick(${ti})">Remove</button>` : ""}
+          <button type="button" class="btn sm ${p ? "" : "p"}" onclick="document.getElementById('qeTL_${ti}').click()">${p ? "Change" : "Add"}</button>
+        </div>
       </div>`;
     }).join("");
     body = orgRow + `<div style="max-height:48vh;overflow-y:auto;padding-right:2px">${tRows}</div>
