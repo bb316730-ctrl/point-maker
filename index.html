@@ -11850,7 +11850,7 @@ async function readSS(forceCloud) {
     const _fallbackWarn = (usedOnDevice && aiErr)
       ? (_isSandbox
         ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.4);color:#fbbf24;font-size:11.5px;line-height:1.4"><b>Canvas Preview Notice:</b> Cloud AI is blocked inside preview sandboxes, so offline AI ran instead. Upload <code>index.html</code> to <b>pointr-97j.pages.dev</b> for 100% accurate Fast AI scanning.</div>`
-        : `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.4);color:#fbbf24;font-size:11.5px;line-height:1.4"><b>Fast AI offline:</b> Could not reach AI server — offline fallback used. Check internet and tap <b>Retry Fast AI</b>.</div>`)
+        : `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.4);color:#fbbf24;font-size:11.5px;line-height:1.4"><b>Fast AI offline:</b> ${esc((aiErr && aiErr.message) ? aiErr.message : "Could not reach AI server")} — offline fallback used. Tap <b>Retry Fast AI</b>.</div>`)
       : "";
     const _dupBanner = window.__dupScanWarn ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.45);color:#fca5a5;font-size:11.5px;line-height:1.4"><b>Duplicate Warning:</b> ${esc(window.__dupScanWarn)}</div>` : "";
     const _partBanner = (S.teams.length >= 6 && RV.length > 0 && RV.length < 3) ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.4);color:#fbbf24;font-size:11.5px;line-height:1.4"><b>Partial Scan:</b> Only ${RV.length} of ${S.teams.length} squads detected — make sure you uploaded all scrolled scoreboard screenshots.</div>` : "";
@@ -12043,7 +12043,7 @@ async function aiWorkerScan(files, lobbyFiles) {
   }).join(", ") : "";
 
   const callBatch = async (promptText, taggedItems) => {
-    const b64List = await Promise.all(taggedItems.map(it => fileToResizedB64(it.file, 1600, 0.92)));
+    const b64List = await Promise.all(taggedItems.map(it => fileToResizedB64(it.file, 1080, 0.78)));
     const parts = [{ text: promptText }];
     taggedItems.forEach((it, idx) => {
       if (b64List[idx]) {
@@ -12051,15 +12051,15 @@ async function aiWorkerScan(files, lobbyFiles) {
         parts.push({ inline_data: { mime_type: "image/jpeg", data: b64List[idx] } });
       }
     });
-    const body = JSON.stringify({
-      contents: [{ parts }],
-      generationConfig: {
+    const buildBody = (withThinking) => {
+      const cfg = {
         responseMimeType: "application/json",
         temperature: 0,
-        maxOutputTokens: 3600,
-        thinkingConfig: { thinkingBudget: 0 }
-      }
-    });
+        maxOutputTokens: 3600
+      };
+      if (withThinking) cfg.thinkingConfig = { thinkingBudget: 0 };
+      return JSON.stringify({ contents: [{ parts }], generationConfig: cfg });
+    };
     // ZERO-MISTAKE HYBRID ENGINE:
     // Pass 1: Hybrid Fast Engine (Cloud Vision Coordinate Parser if configured on Worker -> else gemini-2.5-flash-lite)
     // Gate: Strict 6-point Zero-Mistake Integrity Check on ranks, kills, player sums, and IGN cleanliness
@@ -12129,12 +12129,13 @@ async function aiWorkerScan(files, lobbyFiles) {
     const _hasResultImg = taggedItems.some(it => /RESULT|SCOREBOARD/i.test(String(it && it.kind || "")));
     const _gameTag = S.game === "bgmi" ? "bgmi" : "ff";
     const attempts = [
-      { url: POINTR_AI_WORKER + "?mode=hybrid&game=" + _gameTag + "&model=gemini-2.5-flash-lite", timeout: 11000, fast: true },
-      { url: POINTR_AI_WORKER + "?model=gemini-2.5-flash&verify=1", timeout: 18000, fast: false },
-      { url: POINTR_AI_WORKER, timeout: 18000, fast: false }
+      { url: POINTR_AI_WORKER + "?mode=hybrid&game=" + _gameTag + "&model=gemini-2.5-flash-lite", timeout: 14000, fast: true },
+      { url: POINTR_AI_WORKER + "?model=gemini-2.5-flash&verify=1", timeout: 16000, fast: false }
     ];
 
     let bestParsed = null;
+    let lastErr = "";
+    let dropThinking = false;
     for (let ai = 0; ai < attempts.length; ai++) {
       const att = attempts[ai];
       const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -12144,15 +12145,17 @@ async function aiWorkerScan(files, lobbyFiles) {
         res = await fetch(att.url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body,
+          body: buildBody(!dropThinking),
           signal: ctrl ? ctrl.signal : undefined
         });
       } catch (fe) {
         if (tid) clearTimeout(tid);
+        lastErr = (fe && fe.name === "AbortError")
+          ? `Timed out after ${Math.round(att.timeout / 1000)}s on slow network`
+          : ((fe && fe.message) ? `Network error (${fe.message})` : "Network error reaching AI server");
         if (ai === attempts.length - 1) {
           if (bestParsed) return bestParsed;
-          if (fe && fe.name === "AbortError") throw new Error("Scan timed out on slow network. Please try again.");
-          throw fe;
+          throw new Error(lastErr);
         }
         continue;
       } finally {
@@ -12167,12 +12170,25 @@ async function aiWorkerScan(files, lobbyFiles) {
             return parsed;
           }
           // Fast pass had an integrity doubt -> automatically escalate to full precision verification!
+        } else {
+          lastErr = "AI returned an unreadable response";
+        }
+      } else if (res) {
+        if (res.status === 429) {
+          if (bestParsed) return bestParsed;
+          throw new Error("AI rate limit (HTTP 429) — wait 30s and retry");
+        }
+        if (res.status === 400) {
+          dropThinking = true;
+          lastErr = "AI request rejected (HTTP 400)";
+        } else {
+          lastErr = `AI server error (HTTP ${res.status})`;
         }
       }
       if (ai < attempts.length - 1) await new Promise(r => setTimeout(r, 150));
     }
     if (bestParsed) return bestParsed;
-    throw new Error("Pointr AI is busy right now. Try again in a moment.");
+    throw new Error(lastErr || "Pointr AI is busy right now. Try again in a moment.");
   };
 
   const lobbyMap = {};
@@ -12335,19 +12351,19 @@ function rv() {
       const tot = hasCustom ? (+r.customPts || 0) : (pp + kp);
       const ignTxt = (r.pn && r.pn.length) ? r.pn.join(" · ") : (r.players && r.players !== "Unmatched" ? r.players : "");
       const warnRow = r.ti < 0 || r.flag;
-      const teamName = r.ti >= 0 ? S.teams[r.ti] : (r.tag ? `${r.tag} (Unmatched)` : "Tap to assign team");
+      const teamName = r.ti >= 0 ? S.teams[r.ti] : (r.tag ? `${r.tag} (Unmatched)` : "Assign team");
       const rCls = r.place === 1 ? "r1" : r.place === 2 ? "r2" : r.place === 3 ? "r3" : "";
       return `<div class="rv-card ${warnRow ? "warn" : ""}" style="--i:${i}" onclick="openRvEditSheet(${i})">
         <div class="rv-rank ${rCls}">#${r.place}</div>
         <div class="rv-mid">
-          <div class="rv-team"><span class="rv-dot ${warnRow ? "warn" : "ok"}"></span><span style="overflow:hidden;text-overflow:ellipsis">${esc(teamName)}</span>${r.place === 1 ? `<span style="font-size:9.5px;padding:2px 6px;border-radius:999px;background:rgba(240,201,117,0.18);color:#f0c975;font-weight:900">${winLbl}</span>` : ""}</div>
-          <div class="rv-igns">${ignTxt ? esc(ignTxt) : "Tap card to edit rank, kills or roster"}</div>
+          <div class="rv-team"><span class="rv-dot ${warnRow ? "warn" : "ok"}"></span><span style="overflow:hidden;text-overflow:ellipsis">${esc(teamName)}</span></div>
+          <div class="rv-igns">${r.place === 1 ? `<span style="display:inline-block;font-size:9px;padding:1px 5px;margin-right:5px;border-radius:999px;background:rgba(240,201,117,0.2);color:#f0c975;font-weight:900;vertical-align:1px">${winLbl}</span>` : ""}${ignTxt ? esc(ignTxt) : "Tap card to edit rank, kills or roster"}</div>
         </div>
         <div class="rv-right">
           <div class="rv-pts">${tot} PTS</div>
           <div class="rv-sub">${hasCustom ? "CUSTOM" : `${pp}P + ${kp}K`}</div>
         </div>
-        ${r.ti < 0 ? `<button type="button" class="btn sm p" style="flex:0 0 auto;padding:6px 10px" onclick="event.stopPropagation();addNewSquadMidMatch(${i})">+ New</button>` : ""}
+        ${r.ti < 0 ? `<button type="button" class="btn sm p" style="flex:0 0 auto;padding:6px 9px" onclick="event.stopPropagation();addNewSquadMidMatch(${i})">+ New</button>` : ""}
       </div>`;
     }).join("") +
     `<div class="rv-save-dock">
