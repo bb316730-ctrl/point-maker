@@ -9209,7 +9209,7 @@ function settingsUI() {
     </div>` +
     googleAccountCard() +
     `<div class="card">
-      <div class="card-title"><span class="ct-l">${I.scan} AI Scan Preferences</span><span class="hint" style="margin:0">${S.scanEngine === "turbo" ? "Offline <1s" : "Fast AI"}</span></div>
+      <div class="card-title"><span class="ct-l">${I.scan} AI Scan Preferences</span><span class="hint" style="margin:0">${S.scanEngine === "turbo" ? "Offline <1s" : "Hybrid <1s + AI"}</span></div>
       <div class="row" style="justify-content:space-between;align-items:center;margin:0 0 10px">
         <div class="grow" style="padding-right:10px"><b style="font-size:13px">Auto-save when AI is sure</b><div class="hint" style="margin:2px 0 0">Skip review when every team &amp; rank is verified cleanly (1-tap Undo still available).</div></div>
         <label class="switch"><input type="checkbox" ${S.autoSaveScan ? "checked" : ""} onchange="S.autoSaveScan=this.checked?1:0;save();uiToast(this.checked?'Auto-save enabled':'Review screen always shown')"><i></i></label>
@@ -10241,6 +10241,7 @@ async function toggleTeamLeft(idxOrName) {
   }
 }
 async function addNewSquadMidMatch(rvIdx) {
+  if (rvIdx != null) window.__rvUserEdited = true;
   const noun = slotNoun(S.mode || "squad");
   const defName = (rvIdx != null && RV[rvIdx] && RV[rvIdx].tag) ? RV[rvIdx].tag : (noun + " " + (S.teams.length + 1));
   const nm = await uiPrompt("Add New " + noun + " (Match " + (S.cur + 1) + ")", defName, "Enter new " + noun.toLowerCase() + " name");
@@ -11340,7 +11341,7 @@ function renderScanOverlay() {
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border-radius:13px;background:var(--surface-2);border:1px solid var(--bd);margin-bottom:10px">
       <span style="font-size:11.5px;font-weight:800;color:var(--mut)">Scan Engine</span>
       <div class="row" style="gap:5px;margin:0">
-        <button type="button" class="chip-tog ${S.scanEngine !== "turbo" ? "on" : ""}" style="font-size:11px;padding:4px 10px" onclick="S.scanEngine='cloud';save();renderScanOverlay()">${I.scan} Fast AI</button>
+        <button type="button" class="chip-tog ${S.scanEngine !== "turbo" ? "on" : ""}" style="font-size:11px;padding:4px 10px" onclick="S.scanEngine='cloud';save();renderScanOverlay()">${I.scan} Hybrid AI</button>
         <button type="button" class="chip-tog ${S.scanEngine === "turbo" ? "on" : ""}" style="font-size:11px;padding:4px 10px" onclick="S.scanEngine='turbo';save();renderScanOverlay()">${I.zap} Offline &lt;1s</button>
       </div>
     </div>
@@ -11646,6 +11647,10 @@ async function readSS(forceCloud) {
   if (lf.length) LBM = {};
   const isBgmi = S.game === "bgmi";
   const wantTurbo = !forceCloud && S.scanEngine === "turbo";
+  const wantHybrid = !forceCloud && S.scanEngine !== "turbo";
+  const myHybridSeq = (window.__hybridScanSeq = (window.__hybridScanSeq || 0) + 1);
+  window.__rvUserEdited = false;
+  window.__pendingHybridAi = null;
   // 1) Validate uploaded files immediately (reject non-images or tiny corrupt files)
   const badFile = fs.find(f => !f || (f.type && !f.type.startsWith("image/")) || (typeof f.size === "number" && f.size > 0 && f.size < 4096));
   if (badFile) {
@@ -11689,7 +11694,7 @@ async function readSS(forceCloud) {
       window.__dupScanWarn = msg;
     }
   } catch (_) {}
-  scanShow(fs, wantTurbo ? "Offline <1s Scan" : "AI is sorting your screenshots", lf);
+  scanShow(fs, wantTurbo ? "Offline <1s Scan" : (wantHybrid ? "Instant <1s Scan + AI" : "AI is reading your screenshots"), lf);
   try {
     let nameSheet = null;
     let lobbySlots = [];
@@ -11707,11 +11712,14 @@ async function readSS(forceCloud) {
     };
 
     try { if (typeof trackEv === "function") trackEv("scan"); } catch (_) {}
-    // Sub-1s On-Phone Turbo Engine is PRIMARY for both Free Fire & BGMI (<1s, zero server wait).
-    // Automatically falls back to Cloud Smart AI if <2 rows detected, or when user selects Cloud AI mode.
+    // INSTANT HYBRID ENGINE:
+    // Phase 1 (<1s): Run on-phone Turbo engine first so ranks, kills & points render in <1s.
+    // Phase 2 (silent background): Cloud Fast AI locks in exact IGNs, MVPs & team matches without blocking.
     let turboOut = null;
-    if (wantTurbo) {
+    let runBackgroundAi = false;
+    if (wantTurbo || wantHybrid) {
       turboOut = await tryOnDevice();
+      if (wantHybrid && turboOut) runBackgroundAi = true;
     }
 
     let aiRes = null, aiErr = null;
@@ -11843,7 +11851,7 @@ async function readSS(forceCloud) {
       window.__dupScanWarn = dMsg;
     }
     try { S._matchFiles = S._matchFiles || {}; S._matchFiles[matchIdx] = curSigs; } catch (_) {}
-    scanStep(4, usedOnDevice ? "Turbo <1s complete!" : "Cloud AI verified!", 100);
+    scanStep(4, runBackgroundAi ? "Instant <1s ready!" : (usedOnDevice ? "Turbo <1s complete!" : "Cloud AI verified!"), 100);
     const sec = ((performance.now() - tStart) / 1000).toFixed(2);
     const verifiedCnt = RV.filter(r => !r.flag).length;
     const _isSandbox = !location.hostname || location.protocol === "about:" || location.protocol === "blob:" || location.hostname === "localhost" || !location.hostname.includes(".");
@@ -11854,11 +11862,138 @@ async function readSS(forceCloud) {
       : "";
     const _dupBanner = window.__dupScanWarn ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.45);color:#fca5a5;font-size:11.5px;line-height:1.4"><b>Duplicate Warning:</b> ${esc(window.__dupScanWarn)}</div>` : "";
     const _partBanner = (S.teams.length >= 6 && RV.length > 0 && RV.length < 3) ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.4);color:#fbbf24;font-size:11.5px;line-height:1.4"><b>Partial Scan:</b> Only ${RV.length} of ${S.teams.length} squads detected — make sure you uploaded all scrolled scoreboard screenshots.</div>` : "";
-    st.innerHTML = `Verified ${RV.length} ${slotNoun(S.mode).toLowerCase()}s in <b>${sec}s</b> (${verifiedCnt}/${RV.length} matched · ${usedOnDevice ? "Offline AI" : "Fast AI"})${usedOnDevice ? ` <button type="button" class="btn sm p" style="margin-left:6px;padding:3px 10px;font-size:11px" onclick="readSS(true)">${I.scan} Retry Fast AI</button>` : ""}${_dupBanner}${_partBanner}${_fallbackWarn}`;
+    if (runBackgroundAi) {
+      st.innerHTML = `Instant preview ready in <b>${sec}s</b> (${RV.length} ${slotNoun(S.mode).toLowerCase()}s) — <span style="color:var(--p-hi);font-weight:700">Pointr AI locking in exact IGNs &amp; MVPs...</span>${_dupBanner}${_partBanner}`;
+    } else {
+      st.innerHTML = `Verified ${RV.length} ${slotNoun(S.mode).toLowerCase()}s in <b>${sec}s</b> (${verifiedCnt}/${RV.length} matched · ${usedOnDevice ? "Offline AI" : "Fast AI"})${usedOnDevice ? ` <button type="button" class="btn sm p" style="margin-left:6px;padding:3px 10px;font-size:11px" onclick="readSS(true)">${I.scan} Retry Fast AI</button>` : ""}${_dupBanner}${_partBanner}${_fallbackWarn}`;
+    }
     rv();
 
-    // Background player-name extraction for Free Fire on-device path
-    if (usedOnDevice && nameSheet) {
+    // Instant Hybrid Phase 2: Silent background Cloud AI lock-in for exact IGNs, MVPs & team matching
+    if (runBackgroundAi) {
+      const _bgT0 = performance.now();
+      (async () => {
+        try {
+          const bgRes = await aiWorkerScan(fs, lf);
+          if (window.__hybridScanSeq !== myHybridSeq || S.cur !== matchIdx || !RV.length) return;
+          const stNow = document.getElementById("sst");
+          if (bgRes && bgRes.invalid) {
+            if (stNow) stNow.innerHTML = `<div style="padding:8px 10px;border-radius:10px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.45);color:#fca5a5;font-size:11.5px;line-height:1.4"><b>Invalid Image:</b> Pointr AI could not verify a valid ${isBgmi ? "BGMI" : "Free Fire"} scoreboard in these screenshots.</div>`;
+            return;
+          }
+          const bgRows = Array.isArray(bgRes) ? bgRes : (bgRes && Array.isArray(bgRes.rows) ? bgRes.rows : []);
+          if (!bgRows.length) return;
+          const bgSec = ((performance.now() - _bgT0) / 1000).toFixed(2);
+          const _applyHybridRows = () => {
+            const bgLobbySlots = [];
+            if (bgRes && bgRes.lobbyMap && typeof bgRes.lobbyMap === "object") {
+              S.ro = S.ro || {};
+              Object.entries(bgRes.lobbyMap).forEach(([sl, pls]) => {
+                const sNum = +sl;
+                if (sNum >= 1 && Array.isArray(pls) && pls.length) {
+                  LBM[sNum] = pls;
+                  if (!bgLobbySlots.includes(sNum)) bgLobbySlots.push(sNum);
+                  const tn = S.teams[sNum - 1];
+                  if (tn && pls.length >= 2) S.ro[tn] = pls.slice(0, 4);
+                }
+              });
+            }
+            const isDefTeam = nm => /^(Team|Squad|Duo|Player|Slot)\s+\d+$/i.test(String(nm || "").trim());
+            if (S.teams.every(isDefTeam)) {
+              const usedNames = new Set();
+              bgRows.forEach((r, idx) => {
+                const targetIdx = (r.slot >= 1 && r.slot <= S.teams.length) ? (r.slot - 1) : idx;
+                if (targetIdx < 0 || targetIdx >= S.teams.length || !isDefTeam(S.teams[targetIdx])) return;
+                const rawTeam = String(r.team || "").trim();
+                const p0 = Array.isArray(r.players) && r.players[0] ? String(r.players[0]).trim() : "";
+                const picked = (rawTeam && !isDefTeam(rawTeam)) ? rawTeam : (p0 ? p0.split(/[\s_|]+/)[0] || p0 : "");
+                if (picked && !usedNames.has(picked.toLowerCase())) {
+                  S.teams[targetIdx] = picked.slice(0, 28);
+                  usedNames.add(picked.toLowerCase());
+                }
+              });
+            }
+            const _maxPlK = isBgmi ? 25 : 20, _maxSqK = isBgmi ? 40 : 32;
+            const hasLobbyRef = lf.length > 0 || Object.keys(LBM).length > 0;
+            const slottedRows = bgRows.filter(r => (+r.slot || 0) >= 1);
+            const slotMirrorsPlace = !hasLobbyRef && slottedRows.length >= 2 && slottedRows.every(r => (+r.slot || 0) === Math.round(+r.place || 0));
+            RV = bgRows.map(r => {
+              const rawPk = Array.isArray(r.pk) ? r.pk.map(v => Math.max(0, Math.round(+v || 0))).slice(0, 4) : [];
+              const rawKills = Math.max(0, Math.round(+r.kills || 0));
+              let pk = rawPk.slice(0, 4);
+              while (pk.length < 4) pk.push(0);
+              let pkSum = sumA(pk);
+              if (pkSum === 0 && rawKills > 0 && rawKills <= _maxSqK) { pk[0] = rawKills; pkSum = rawKills; }
+              const badHigh = pk.some(k => k > _maxPlK) || pkSum > _maxSqK || rawKills > _maxSqK;
+              const kills = badHigh ? Math.min(pkSum || rawKills, _maxSqK) : pkSum;
+              const place = Math.max(1, Math.min(Math.max(25, S.teams.length), Math.round(+r.place || 1)));
+              const pn = Array.isArray(r.players) ? r.players.map(s => String(s || "").trim()).filter(Boolean).slice(0, 4) : [];
+              const slotNum = (+r.slot || 0);
+              const trustSlot = hasLobbyRef || (!slotMirrorsPlace && slotNum >= 1 && slotNum <= S.teams.length && !String(r.team || "").trim() && !pn.length);
+              const directTi = (trustSlot && slotNum >= 1 && slotNum <= S.teams.length) ? (slotNum - 1) : -1;
+              const suspZeroWin = (place === 1 && kills === 0);
+              return {
+                place, pk,
+                players: pn.length ? pn.join(", ") : (r.team || (trustSlot && slotNum ? "Slot " + slotNum : "Unmatched")),
+                pn, tag: String(r.team || "").trim(),
+                flag: (badHigh || suspZeroWin) ? 1 : 0, kills, ti: directTi
+              };
+            });
+            window.__lastLobbySlots = bgLobbySlots.length ? bgLobbySlots : lobbySlots;
+            mapAll(window.__lastLobbySlots);
+            humanFix();
+            try {
+              if (!S.pm) S.pm = {};
+              const pmRows = [];
+              RV.forEach(r => {
+                if (r.ti < 0 || !r.pn || !r.pn.length) return;
+                const tn = S.teams[r.ti];
+                if (!tn) return;
+                r.pn.forEach((nm, pi) => { if (nm) pmRows.push({ n: nm, t: tn, k: +r.pk[pi] || 0 }); });
+                if (r.pn.length >= 2) {
+                  S.ro = S.ro || {};
+                  if (!Array.isArray(S.ro[tn]) || S.ro[tn].length < 2) S.ro[tn] = r.pn.slice(0, 4);
+                }
+              });
+              if (pmRows.length) { S.pm[matchIdx] = pmRows; lobStore(); save(); }
+            } catch (_) {}
+            const vCnt = RV.filter(r => !r.flag).length;
+            const stEl = document.getElementById("sst");
+            if (stEl) {
+              stEl.innerHTML = `Verified ${RV.length} ${slotNoun(S.mode).toLowerCase()}s — instant in <b>${sec}s</b>, exact IGNs &amp; MVPs locked in <b>${bgSec}s</b> (${vCnt}/${RV.length} matched · Hybrid AI)${_dupBanner}${_partBanner}`;
+            }
+            rv();
+            if (!runBackgroundAi && S.autoSaveScan && !window.__dupScanWarn && RV.length >= 3 && scanClean()) {
+              autoFinish();
+              uiToast("Match " + (matchIdx + 1) + " auto-saved (100% verified) — tap Undo to review.");
+            }
+          };
+          if (window.__rvUserEdited) {
+            window.__pendingHybridAi = _applyHybridRows;
+            if (stNow) {
+              stNow.innerHTML = `Instant scan ready in <b>${sec}s</b> · Pointr AI finished exact IGNs in <b>${bgSec}s</b> <button type="button" class="btn sm p" style="margin-left:6px;padding:3px 10px;font-size:11px" onclick="if(window.__pendingHybridAi){const fn=window.__pendingHybridAi;window.__pendingHybridAi=null;window.__rvUserEdited=false;fn();}">${I.check} Apply Exact IGNs</button>${_dupBanner}${_partBanner}`;
+            }
+          } else {
+            _applyHybridRows();
+          }
+        } catch (bgErr) {
+          if (window.__hybridScanSeq !== myHybridSeq || S.cur !== matchIdx) return;
+          const stEl = document.getElementById("sst");
+          const errText = (bgErr && bgErr.message) ? bgErr.message : "Could not reach AI server";
+          if (stEl) {
+            const bgWarn = _isSandbox
+              ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.4);color:#fbbf24;font-size:11.5px;line-height:1.4"><b>Canvas Preview Notice:</b> Cloud AI is blocked inside preview sandboxes, so instant offline scan was kept. Upload <code>index.html</code> to <b>pointr-97j.pages.dev</b> for Hybrid AI.</div>`
+              : `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.4);color:#fbbf24;font-size:11.5px;line-height:1.4"><b>Fast AI offline:</b> ${esc(errText)} — instant &lt;1s scores kept. Tap <b>Retry Fast AI</b> for exact IGNs.</div>`;
+            stEl.innerHTML = `Instant scan ready in <b>${sec}s</b> (${verifiedCnt}/${RV.length} matched · Offline &lt;1s) <button type="button" class="btn sm p" style="margin-left:6px;padding:3px 10px;font-size:11px" onclick="readSS(true)">${I.scan} Retry Fast AI</button>${_dupBanner}${_partBanner}${bgWarn}`;
+          }
+          if (nameSheet) {
+            const teamMapByPlace = {}, killsByPlace = {};
+            RV.forEach(r => { if (r.ti >= 0) { teamMapByPlace[r.place] = r.ti; killsByPlace[r.place] = r.pk; } });
+            ocrPlayerNamesOnDevice(nameSheet, matchIdx, teamMapByPlace, killsByPlace);
+          }
+        }
+      })();
+    } else if (usedOnDevice && nameSheet) {
       const teamMapByPlace = {}, killsByPlace = {};
       RV.forEach(r => { if (r.ti >= 0) { teamMapByPlace[r.place] = r.ti; killsByPlace[r.place] = r.pk; } });
       ocrPlayerNamesOnDevice(nameSheet, matchIdx, teamMapByPlace, killsByPlace);
@@ -12449,6 +12584,7 @@ function openRvEditSheet(i) {
 function saveRvEditSheet(i, pCount) {
   const r = RV[i];
   if (!r) return;
+  window.__rvUserEdited = true;
   const tiEl = document.getElementById("rve_ti");
   const plEl = document.getElementById("rve_place");
   const klEl = document.getElementById("rve_kills");
@@ -12509,6 +12645,8 @@ function zoomImg(i) {
   document.body.appendChild(o);
 }
 async function applyRV(auto) {
+  window.__hybridScanSeq = (window.__hybridScanSeq || 0) + 1;
+  window.__pendingHybridAi = null;
   if (auto !== true) window.__undo = null;
   const used = RV.filter(r => r.ti >= 0).map(r => r.ti);
   if (new Set(used).size < used.length) { uiToast("Two squads are mapped to the same team."); return; }
@@ -22957,7 +23095,7 @@ function openBatchScanModal() {
     <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px">
       <div style="font-size:12px;font-weight:800;color:var(--tx)">2. Match Screenshots</div>
       <div class="row" style="gap:4px;margin:0">
-        <button type="button" class="chip-tog ${S.scanEngine !== "turbo" ? "on" : ""}" id="bsEngCloud" style="font-size:10.5px;padding:3px 8px">${I.scan} Fast AI</button>
+        <button type="button" class="chip-tog ${S.scanEngine !== "turbo" ? "on" : ""}" id="bsEngCloud" style="font-size:10.5px;padding:3px 8px">${I.scan} Hybrid AI</button>
         <button type="button" class="chip-tog ${S.scanEngine === "turbo" ? "on" : ""}" id="bsEngTurbo" style="font-size:10.5px;padding:3px 8px">${I.zap} Offline &lt;1s</button>
       </div>
     </div>
