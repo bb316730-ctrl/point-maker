@@ -8634,14 +8634,16 @@ function calc() {
       const p = +x.p[i] || 0, kv = +x.k[i] || 0;
       const hasOv = x.ov && x.ov[i] != null && x.ov[i] !== "";
       if (p > 0 || kv > 0 || hasOv) m++;
+      const kpRate = (typeof S.kp === "number" && Number.isFinite(S.kp)) ? S.kp : (+S.kp || 1);
       const mpp = p > 0 ? (+S.pts[p - 1] || 0) : 0;
       if (p > 0) { if (p === 1) b++; pp += mpp; last = p; }
       k += kv;
-      if (hasOv) ovDelta += (+x.ov[i] - (mpp + kv * S.kp));
+      if (hasOv) ovDelta += (+x.ov[i] - (mpp + kv * kpRate));
     });
+    const kpRate = (typeof S.kp === "number" && Number.isFinite(S.kp)) ? S.kp : (+S.kp || 1);
     const adjObj = (S.mx < 0 && S.adj && S.adj[name]) ? S.adj[name] : null;
     const adj = adjObj ? (+adjObj.pts || 0) : 0;
-    return { slot: i + 1, lg: LG[i], name, m, b, rawK: k, k: k * S.kp, pp, adj: adj + ovDelta, adjNote: (adjObj && adjObj.note) || "", tot: pp + k * S.kp + adj + ovDelta, last };
+    return { slot: i + 1, lg: LG[i], name, m, b, rawK: k, k: k * kpRate, pp, adj: adj + ovDelta, adjNote: (adjObj && adjObj.note) || "", tot: pp + k * kpRate + adj + ovDelta, last };
   });
   const tie = S.tie || "booyah";
   return r.sort((a, b) => {
@@ -9209,7 +9211,7 @@ function settingsUI() {
     </div>` +
     googleAccountCard() +
     `<div class="card">
-      <div class="card-title"><span class="ct-l">${I.scan} AI Scan Preferences</span><span class="hint" style="margin:0">${S.scanEngine === "turbo" ? "Offline <1s" : "Hybrid <1s + AI"}</span></div>
+      <div class="card-title"><span class="ct-l">${I.scan} AI Scan Preferences</span><span class="hint" style="margin:0">${S.scanEngine === "turbo" ? "Offline <1s" : "Fast AI"}</span></div>
       <div class="row" style="justify-content:space-between;align-items:center;margin:0 0 10px">
         <div class="grow" style="padding-right:10px"><b style="font-size:13px">Auto-save when AI is sure</b><div class="hint" style="margin:2px 0 0">Skip review when every team &amp; rank is verified cleanly (1-tap Undo still available).</div></div>
         <label class="switch"><input type="checkbox" ${S.autoSaveScan ? "checked" : ""} onchange="S.autoSaveScan=this.checked?1:0;save();uiToast(this.checked?'Auto-save enabled':'Review screen always shown')"><i></i></label>
@@ -11341,7 +11343,7 @@ function renderScanOverlay() {
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border-radius:13px;background:var(--surface-2);border:1px solid var(--bd);margin-bottom:10px">
       <span style="font-size:11.5px;font-weight:800;color:var(--mut)">Scan Engine</span>
       <div class="row" style="gap:5px;margin:0">
-        <button type="button" class="chip-tog ${S.scanEngine !== "turbo" ? "on" : ""}" style="font-size:11px;padding:4px 10px" onclick="S.scanEngine='cloud';save();renderScanOverlay()">${I.scan} Hybrid AI</button>
+        <button type="button" class="chip-tog ${S.scanEngine !== "turbo" ? "on" : ""}" style="font-size:11px;padding:4px 10px" onclick="S.scanEngine='cloud';save();renderScanOverlay()">${I.scan} Fast AI</button>
         <button type="button" class="chip-tog ${S.scanEngine === "turbo" ? "on" : ""}" style="font-size:11px;padding:4px 10px" onclick="S.scanEngine='turbo';save();renderScanOverlay()">${I.zap} Offline &lt;1s</button>
       </div>
     </div>
@@ -11442,21 +11444,49 @@ function addRows(rows) {
   RV.sort((a, b) => a.place - a.place);
 }
 function mapAll(lobbySlots) {
+  const startSl = Math.max(1, +S.startSlot || 1);
+  const slotToTi = sl => (+sl || 0) - startSl;
+  const tiToSlot = ti => ti + startSl;
   const minOv = teamSizeForMode() <= 2 ? 1 : 2;
   const hasLobbyFilter = Array.isArray(lobbySlots) && lobbySlots.length >= 2;
   const inLobby = new Set(hasLobbyFilter ? lobbySlots : []);
   const isLeftOrAbsent = ti => {
     const nm = S.teams[ti];
     if (nm && S.tStat && S.tStat[nm] && S.tStat[nm].st === "left") return true;
-    if (hasLobbyFilter && !inLobby.has(ti + 1)) return true;
+    if (hasLobbyFilter && !inLobby.has(tiToSlot(ti)) && !inLobby.has(ti + 1)) return true;
     return false;
   };
 
-  // Clear any tentative low-confidence OCR match that landed on a LEFT/absent squad
+  // Clear any tentative low-confidence match that landed on a LEFT/absent squad
   RV.forEach(r => { if (r.ti >= 0 && isLeftOrAbsent(r.ti) && r.flag) r.ti = -1; });
 
   const used = new Set(RV.filter(r => r.ti >= 0).map(r => r.ti + 1)), C = [];
-  // First pass: match AI-returned team name (r.tag) cleanly against S.teams
+  // First pass: exact/roster IGN overlap (highest reliability — players never lie)
+  RV.forEach((r, ri) => {
+    if (r.ti >= 0 || !Array.isArray(r.pn) || !r.pn.length) return;
+    Object.entries(LBM).forEach(([sl, pl]) => {
+      const ti = slotToTi(+sl);
+      if (ti < 0 || ti >= S.teams.length || used.has(ti + 1) || isLeftOrAbsent(ti)) return;
+      const ov = r.pn.filter(a => pl.some(b => sim(a, b) >= 0.78)).length;
+      if (ov >= minOv) C.push([ri, ti + 1, ov]);
+    });
+    S.teams.forEach((t, ti) => {
+      const pl = (S.ro || {})[t];
+      if (!pl || used.has(ti + 1) || isLeftOrAbsent(ti)) return;
+      const ov = r.pn.filter(a => pl.some(b => sim(a, b) >= 0.78)).length;
+      if (ov >= minOv) C.push([ri, ti + 1, ov]);
+    });
+  });
+  C.sort((a, b) => b[2] - a[2]);
+  const ur = new Set(), us = new Set();
+  C.forEach(([ri, sl1, ov]) => {
+    if (ur.has(ri) || us.has(sl1) || sl1 > S.teams.length) return;
+    RV[ri].ti = sl1 - 1;
+    RV[ri].info = `Slot ${tiToSlot(sl1 - 1)} (${ov}/${teamSizeForMode()} matched)`;
+    ur.add(ri); us.add(sl1); used.add(sl1);
+  });
+
+  // Second pass: high-confidence AI-returned team name (r.tag) against S.teams (>= 0.80)
   RV.forEach((r, ri) => {
     if (r.ti >= 0 || !r.tag) return;
     let bestTi = -1, bestSc = 0;
@@ -11465,64 +11495,44 @@ function mapAll(lobbySlots) {
       const sc = sim(r.tag, t);
       if (sc > bestSc) { bestSc = sc; bestTi = ti; }
     });
-    if (bestTi >= 0 && bestSc >= 0.72) {
+    if (bestTi >= 0 && bestSc >= 0.80) {
       r.ti = bestTi;
       r.info = `Matched ${S.teams[bestTi]}`;
       used.add(bestTi + 1);
     }
   });
-  RV.forEach((r, ri) => {
-    if (r.ti >= 0) return;
-    Object.entries(LBM).forEach(([sl, pl]) => {
-      const sNum = +sl;
-      if (used.has(sNum) || isLeftOrAbsent(sNum - 1)) return;
-      const ov = r.pn.filter(a => pl.some(b => sim(a, b) >= 0.75)).length;
-      if (ov >= minOv) C.push([ri, sNum, ov]);
-    });
-    S.teams.forEach((t, ti) => {
-      const pl = (S.ro || {})[t];
-      if (!pl || used.has(ti + 1) || isLeftOrAbsent(ti)) return;
-      const ov = r.pn.filter(a => pl.some(b => sim(a, b) >= 0.75)).length;
-      if (ov >= minOv) C.push([ri, ti + 1, ov]);
-    });
-  });
-  C.sort((a, b) => b[2] - a[2]);
-  const ur = new Set(), us = new Set();
-  C.forEach(([ri, sl, ov]) => {
-    if (ur.has(ri) || us.has(sl) || sl > S.teams.length) return;
-    RV[ri].ti = sl - 1;
-    RV[ri].info = `Slot ${sl} (${ov}/${teamSizeForMode()} matched)`;
-    ur.add(ri); us.add(sl); used.add(sl);
-  });
 
-  // Third pass: match clan tag, 3-char prefix, or CamelCase/word acronym inside player IGNs
-  // e.g. "TAZ.Arjunn"->"Taz x pablo", "AE.SUNNY"->"Axion Esports 2", "UWxBHANU!"->"UltraWarriors", "INF RIZZZ"->"Infinity esp!", "Tx.InFerno06"->"TITANIUM X", "IQOO.TGYami"->"TGSPORTS"
+  // Third pass: strict unique clan-tag matching inside player IGNs (deduplicated across teams, no loose 2-letter startsWith)
   const normTok = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const STOP_W = new Set(["esports","esp","gaming","team","squad","official","ff","bgmi","pro","clan","org","the","sports","name"]);
-  const teamSigs = S.teams.map(t => {
+  const rawTeamSigs = S.teams.map(t => {
     const raw = String(t || "").trim();
     const words = normTok(raw).split(" ").filter(Boolean);
     const sigWords = words.filter(w => w.length >= 3 && !STOP_W.has(w) && !/^\d+$/.test(w));
     const tags = new Set();
-    // Full significant words (e.g. "fury", "snow", "taz", "titanium") & 3-char prefix (e.g. "inf" for "infinity")
     sigWords.forEach(w => {
       tags.add(w);
       if (w.length >= 6) tags.add(w.slice(0, 3));
     });
-    // Word-initial acronym (e.g. "Axion Esports 2" -> "ae", "TITANIUM X" -> "tx")
     const alphaWords = words.filter(w => /^[a-z]/.test(w));
     if (alphaWords.length >= 2) {
       const acr = alphaWords.slice(0, 2).map(w => w[0]).join("");
       if (acr.length === 2 && acr !== "tn") tags.add(acr);
     }
-    // CamelCase initials (e.g. "UltraWarriors" -> "uw")
     const caps = raw.match(/[A-Z]/g);
     if (caps && caps.length === 2 && !raw.includes(" ")) tags.add(caps.join("").toLowerCase());
-    // Leading 2-letter uppercase prefix before "sports"/"gaming"/"esports" (e.g. "TGSPORTS" -> "tg")
     const mPre = raw.match(/^([A-Za-z]{2})(?:sports|esports|gaming)/i);
     if (mPre) tags.add(mPre[1].toLowerCase());
     return { full: sigWords, tags: [...tags] };
   });
+  // Drop any 2-letter or 3-letter tag that collides across 2+ teams so it never mismatches
+  const tagFreq = {};
+  rawTeamSigs.forEach(sig => sig.tags.forEach(tk => { tagFreq[tk] = (tagFreq[tk] || 0) + 1; }));
+  const teamSigs = rawTeamSigs.map(sig => ({
+    full: sig.full,
+    tags: sig.tags.filter(tk => tk.length >= 4 || tagFreq[tk] === 1)
+  }));
+  const minTagScore = teamSizeForMode() <= 2 ? 2.5 : 4;
   const C2 = [];
   RV.forEach((r, ri) => {
     if (r.ti >= 0 || !Array.isArray(r.pn) || !r.pn.length) return;
@@ -11538,10 +11548,10 @@ function mapAll(lobbySlots) {
         for (const tk of sig.tags) {
           if (tk.length >= 4 && pn.includes(tk)) { score += 3; break; }
           if (tk.length === 3 && (parts[0] === tk || parts.some(p => p === tk))) { score += 2.5; break; }
-          if (tk.length === 2 && (parts[0] === tk || pn.startsWith(tk + "x") || parts.some(p => p.startsWith(tk) && p.length >= 4 && p !== "the"))) { score += 2; break; }
+          if (tk.length === 2 && (parts[0] === tk || pn.startsWith(tk + "x ") || (parts[0] && parts[0].startsWith(tk + "x") && parts[0].length <= 6))) { score += 2; break; }
         }
       });
-      if (score >= 2) C2.push([ri, ti + 1, score]);
+      if (score >= minTagScore) C2.push([ri, ti + 1, score]);
     });
   });
   C2.sort((a, b) => b[2] - a[2]);
@@ -11647,7 +11657,7 @@ async function readSS(forceCloud) {
   if (lf.length) LBM = {};
   const isBgmi = S.game === "bgmi";
   const wantTurbo = !forceCloud && S.scanEngine === "turbo";
-  const wantHybrid = !forceCloud && S.scanEngine !== "turbo";
+  const wantHybrid = false;
   const myHybridSeq = (window.__hybridScanSeq = (window.__hybridScanSeq || 0) + 1);
   window.__rvUserEdited = false;
   window.__pendingHybridAi = null;
@@ -11752,7 +11762,7 @@ async function readSS(forceCloud) {
         if (sNum >= 1 && Array.isArray(pls) && pls.length) {
           LBM[sNum] = pls;
           if (!lobbySlots.includes(sNum)) lobbySlots.push(sNum);
-          const tn = S.teams[sNum - 1];
+          const tn = S.teams[sNum - Math.max(1, +S.startSlot || 1)];
           if (tn && pls.length >= 2) S.ro[tn] = pls.slice(0, 4);
         }
       });
@@ -11778,6 +11788,7 @@ async function readSS(forceCloud) {
         try { lobStore(); save(); } catch (_) {}
       }
       const _maxPlK = isBgmi ? 25 : 20, _maxSqK = isBgmi ? 40 : 32;
+      const _startSl = Math.max(1, +S.startSlot || 1);
       const hasLobbyRef = lf.length > 0 || Object.keys(LBM).length > 0;
       // Detect AI copying placement rank into slot (e.g. place=1->slot=1, place=2->slot=2) when no lobby SS was given
       const slottedRows = aiRows.filter(r => (+r.slot || 0) >= 1);
@@ -11793,14 +11804,18 @@ async function readSS(forceCloud) {
           pk[0] = rawKills;
           pkSum = rawKills;
         }
+        // Preserve printed squad kill total when it exceeds partial per-player sum within sane bounds
+        const chosenKills = (rawKills > pkSum && rawKills <= _maxSqK) ? rawKills : pkSum;
+        const killMismatch = (rawKills > 0 && pkSum > 0 && Math.abs(rawKills - pkSum) > 2);
         const badHigh = pk.some(k => k > _maxPlK) || pkSum > _maxSqK || rawKills > _maxSqK;
-        const kills = badHigh ? Math.min(pkSum || rawKills, _maxSqK) : pkSum;
+        const kills = badHigh ? Math.min(chosenKills, _maxSqK) : chosenKills;
         const place = Math.max(1, Math.min(Math.max(25, S.teams.length), Math.round(+r.place || 1)));
         const pn = Array.isArray(r.players) ? r.players.map(s => String(s || "").trim()).filter(Boolean).slice(0, 4) : [];
         const slotNum = (+r.slot || 0);
-        // Only trust direct slot number when a lobby SS was scanned (or slot genuinely differs from place)
-        const trustSlot = hasLobbyRef || (!slotMirrorsPlace && slotNum >= 1 && slotNum <= S.teams.length && !String(r.team || "").trim() && !pn.length);
-        const directTi = (trustSlot && slotNum >= 1 && slotNum <= S.teams.length) ? (slotNum - 1) : -1;
+        const mappedTi = slotNum - _startSl;
+        // Only trust direct slot number when a lobby SS was scanned and mappedTi is valid; otherwise let mapAll match by IGNs/team name
+        const trustSlot = hasLobbyRef && mappedTi >= 0 && mappedTi < S.teams.length && (!slotMirrorsPlace || !pn.length);
+        const directTi = trustSlot ? mappedTi : -1;
         const suspZeroWin = (place === 1 && kills === 0);
         return {
           place,
@@ -11808,7 +11823,7 @@ async function readSS(forceCloud) {
           players: pn.length ? pn.join(", ") : (r.team || (trustSlot && slotNum ? "Slot " + slotNum : "Unmatched")),
           pn,
           tag: String(r.team || "").trim(),
-          flag: (badHigh || suspZeroWin) ? 1 : 0,
+          flag: (badHigh || suspZeroWin || killMismatch) ? 1 : 0,
           kills,
           ti: directTi
         };
@@ -11822,7 +11837,8 @@ async function readSS(forceCloud) {
         RV = out.rows.map(r => {
           const pk = (r.kills || []).slice(0, 4).map(v => Math.max(0, Math.round(+v || 0)));
           while (pk.length < 4) pk.push(0);
-          const ti = r.slot && r.slot <= S.teams.length ? r.slot - 1 : -1;
+          const _tiCand = r.slot ? (r.slot - Math.max(1, +S.startSlot || 1)) : -1;
+          const ti = (_tiCand >= 0 && _tiCand < S.teams.length) ? _tiCand : -1;
           const ros = (ti >= 0 && S.ro && S.ro[S.teams[ti]]) || [];
           return { place: r.place, pk, players: ros.length ? ros.join(", ") : (r.slot ? "Slot " + r.slot : "Unmatched"), pn: ros.slice(), tag: "", flag: r.doubt ? 1 : 0, kills: sumA(pk), ti, info: "Turbo <1s" };
         });
@@ -12118,7 +12134,7 @@ function _normCompactRows(parsed) {
         : (typeof rawK === "number" ? (() => { const c = _cleanKillVal(rawK); if (c < 0) { anom = true; return [0]; } return [c]; })() : []);
       const printedTotal = item.length > 5 && Number.isFinite(Number(item[5])) ? Math.max(0, Math.round(Number(item[5]))) : -1;
       const sumPk = pk.reduce((a, b) => a + b, 0);
-      const finalKills = (printedTotal >= 0 && printedTotal <= 48 && Math.abs(printedTotal - sumPk) >= 1 && (anom || pk.length < 2))
+      const finalKills = (printedTotal >= 0 && printedTotal <= 48 && (printedTotal > sumPk || (Math.abs(printedTotal - sumPk) >= 1 && (anom || pk.length < 2))))
         ? printedTotal
         : sumPk;
       return {
@@ -12603,13 +12619,11 @@ function saveRvEditSheet(i, pCount) {
   }
   const enteredKills = klEl ? Math.max(0, Math.round(+klEl.value || 0)) : r.kills;
   if (newPn.length) r.pn = newPn;
+  if (newPk.length) r.pk = newPk;
   if (enteredKills !== r.kills) {
     rvEditKills(i, enteredKills);
   } else if (newPk.length && pkSum !== r.kills) {
-    r.pk = newPk;
     r.kills = pkSum;
-  } else if (newPk.length) {
-    r.pk = newPk;
   }
   if (cuOn && cuOn.checked && cuVal) r.customPts = +cuVal.value || 0;
   else delete r.customPts;
@@ -23095,7 +23109,7 @@ function openBatchScanModal() {
     <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px">
       <div style="font-size:12px;font-weight:800;color:var(--tx)">2. Match Screenshots</div>
       <div class="row" style="gap:4px;margin:0">
-        <button type="button" class="chip-tog ${S.scanEngine !== "turbo" ? "on" : ""}" id="bsEngCloud" style="font-size:10.5px;padding:3px 8px">${I.scan} Hybrid AI</button>
+        <button type="button" class="chip-tog ${S.scanEngine !== "turbo" ? "on" : ""}" id="bsEngCloud" style="font-size:10.5px;padding:3px 8px">${I.scan} Fast AI</button>
         <button type="button" class="chip-tog ${S.scanEngine === "turbo" ? "on" : ""}" id="bsEngTurbo" style="font-size:10.5px;padding:3px 8px">${I.zap} Offline &lt;1s</button>
       </div>
     </div>
@@ -26792,7 +26806,8 @@ window.ffScan = async function(rs, ls, onStep) {
   const t0 = performance.now();
   const R = {};
   try {
-    const saved = JSON.parse(localStorage.getItem("ffRoster") || "{}");
+    const _ffKey = "ffRoster_" + ((typeof S !== "undefined" && (S.lobId || S.tn)) ? String(S.lobId || S.tn).slice(0, 40) : "default");
+    const saved = JSON.parse(localStorage.getItem(_ffKey) || "{}");
     for (const k in saved) R[k] = saved[k].map(p => p ? { w: p.w, d: new Float32Array(p.d) } : null);
   } catch (e) {}
 
@@ -26808,7 +26823,8 @@ window.ffScan = async function(rs, ls, onStep) {
     try {
       const ser = {};
       for (const k in R) ser[k] = R[k].map(p => p ? { w: p.w, d: Array.from(p.d) } : null);
-      localStorage.setItem("ffRoster", JSON.stringify(ser));
+      const _ffKey2 = "ffRoster_" + ((typeof S !== "undefined" && (S.lobId || S.tn)) ? String(S.lobId || S.tn).slice(0, 40) : "default");
+      localStorage.setItem(_ffKey2, JSON.stringify(ser));
     } catch (e) {}
   }
 
