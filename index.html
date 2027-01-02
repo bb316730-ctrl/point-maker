@@ -12124,7 +12124,12 @@ function _cleanKillVal(v) {
   return n;
 }
 function _normCompactRows(parsed) {
-  const raw = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.r) ? parsed.r : (parsed && Array.isArray(parsed.rows) ? parsed.rows : []));
+  const raw = Array.isArray(parsed) ? parsed
+    : (parsed && Array.isArray(parsed.r) ? parsed.r
+    : (parsed && Array.isArray(parsed.rows) ? parsed.rows
+    : (parsed && Array.isArray(parsed.results) ? parsed.results
+    : (parsed && Array.isArray(parsed.teams) ? parsed.teams
+    : (parsed && Array.isArray(parsed.standings) ? parsed.standings : [])))));
   return raw.map(item => {
     if (Array.isArray(item)) {
       const rawK = item[4];
@@ -12215,16 +12220,52 @@ async function aiWorkerScan(files, lobbyFiles) {
     // Pass 1: Hybrid Fast Engine (Cloud Vision Coordinate Parser if configured on Worker -> else gemini-2.5-flash-lite)
     // Gate: Strict 6-point Zero-Mistake Integrity Check on ranks, kills, player sums, and IGN cleanliness
     // Pass 2: Automatic silent escalation to gemini-2.5-flash whenever ANY single check is uncertain
+    const _repairJson = (rawStr) => {
+      let s = String(rawStr || "").replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
+      if (!s) return null;
+      const tryP = x => { try { return JSON.parse(x); } catch (_) { return null; } };
+      let out = tryP(s);
+      if (out) return out;
+      // Extract outermost JSON object/array and strip trailing commas
+      const idxObj = s.indexOf("{"), idxArr = s.indexOf("[");
+      const start = (idxObj >= 0 && (idxArr < 0 || idxObj < idxArr)) ? idxObj : idxArr;
+      if (start > 0) s = s.slice(start);
+      const noTrail = s.replace(/,\s*([\]}])/g, "$1");
+      out = tryP(noTrail);
+      if (out) return out;
+      const mObj = noTrail.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
+      if (mObj) { out = tryP(mObj[1]); if (out) return out; }
+      // Recover truncated JSON by trimming to the last complete row/item and auto-closing open brackets
+      let cut = noTrail;
+      for (let k = 0; k < 12 && cut.length > 4; k++) {
+        const lastGood = Math.max(cut.lastIndexOf("]"), cut.lastIndexOf("}"));
+        if (lastGood <= 0) break;
+        const cand = cut.slice(0, lastGood + 1).replace(/,\s*$/, "");
+        const stack = [];
+        let inStr = false, escCh = false;
+        for (let i = 0; i < cand.length; i++) {
+          const ch = cand[i];
+          if (escCh) { escCh = false; continue; }
+          if (ch === "\\") { escCh = true; continue; }
+          if (ch === '"') { inStr = !inStr; continue; }
+          if (inStr) continue;
+          if (ch === "{") stack.push("}");
+          else if (ch === "[") stack.push("]");
+          else if ((ch === "}" || ch === "]") && stack.length && stack[stack.length - 1] === ch) stack.pop();
+        }
+        const closed = cand + stack.reverse().join("");
+        out = tryP(closed.replace(/,\s*([\]}])/g, "$1"));
+        if (out) return out;
+        cut = cut.slice(0, lastGood);
+      }
+      return null;
+    };
+
     const _parseAiJson = (data) => {
       if (data && data.hybridResult && typeof data.hybridResult === "object") return data.hybridResult;
       const txt = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
         ? data.candidates[0].content.parts.map(p => p.text || "").join("") : "";
-      const clean = txt.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
-      try { return JSON.parse(clean); } catch (_) {
-        const mObj = clean.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
-        if (mObj) { try { return JSON.parse(mObj[1]); } catch (_2) {} }
-        return null;
-      }
+      return _repairJson(txt);
     };
 
     const _verifyZeroMistake = (obj, isResultChunk) => {
@@ -12321,7 +12362,10 @@ async function aiWorkerScan(files, lobbyFiles) {
           }
           // Fast pass had an integrity doubt -> automatically escalate to full precision verification!
         } else {
-          lastErr = "AI returned an unreadable response";
+          const prov = (data && data.provider) ? ` (${data.provider})` : "";
+          const rawTxt = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
+            ? data.candidates[0].content.parts.map(p => p.text || "").join("").replace(/\s+/g, " ").trim().slice(0, 80) : "";
+          lastErr = `AI${prov} returned unreadable text${rawTxt ? ": " + rawTxt : ""}`;
         }
       } else if (res) {
         if (res.status === 429) {
@@ -12358,7 +12402,7 @@ async function aiWorkerScan(files, lobbyFiles) {
   const chunks = [];
   for (let i = 0; i < taggedAll.length; i += 2) chunks.push(taggedAll.slice(i, i + 2));
 
-  const prompt = `${gameName} TOURNAMENT SCOREBOARD OCR (ULTRA-ACCURACY + STRICT VALIDATION): FIRST CHECK: If the image(s) are NOT a Free Fire or BGMI match result scoreboard or lobby/slot list (e.g., selfie, meme, WhatsApp chat, wallpaper, random/unrelated photo, blank or completely unreadable image), return ONLY {"invalid":true,"reason":"<brief reason why it is not a game scoreboard>"} and DO NOT invent any rows. If it is clearly a scoreboard for the OTHER game (BGMI when expecting Free Fire, or Free Fire when expecting BGMI), add "wrongGame":"BGMI" or "wrongGame":"Free Fire". OTHERWISE,  Inspect EVERY squad card in ALL columns (left column #1-6 and right column #7-12+, plus scrolled rows). Never skip any partially visible or 0-kill squad. Return ONLY compact JSON: {"s":[[slot,"team",["IGN1","IGN2","IGN3","IGN4"]]],"r":[[place,slot,"matchedTeamOrClanTag",["IGN1","IGN2","IGN3","IGN4"],[k1,k2,k3,k4],squadKillTotal]]}.${teamHint} MANDATORY VERIFICATION RULES: (1) ${ignRule} (2) place = exact rank integer printed beside the squad (#1 = BOOYAH/WWCD, #2, #3... up to #12+). Double-check 1 vs 7, 3 vs 8, 5 vs 6, 0 vs 8. (3) Each k in [k1,k2,k3,k4] MUST be that exact player's Eliminations/Kills column integer (0..25 ONLY — NEVER Damage, Assists, Revives, Survival Time, or Knockdowns). Explicitly read every 0 as 0. (4) squadKillTotal = integer sum of k1+k2+k3+k4 (or printed team kills total if shown). (5) slot = lobby slot number ONLY if matched from a LOBBY screenshot or Known Teams list (use 0 if unknown; NEVER copy place into slot).`;
+  const prompt = `${gameName} TOURNAMENT SCOREBOARD OCR (ULTRA-ACCURACY + STRICT VALIDATION): FIRST CHECK: If the image(s) are NOT a Free Fire or BGMI match result scoreboard or lobby/slot list (e.g., selfie, meme, WhatsApp chat, wallpaper, random/unrelated photo, blank or completely unreadable image), return ONLY {"invalid":true,"reason":"<brief reason why it is not a game scoreboard>"} and DO NOT invent any rows. If it is clearly a scoreboard for the OTHER game (BGMI when expecting Free Fire, or Free Fire when expecting BGMI), add "wrongGame":"BGMI" or "wrongGame":"Free Fire". OTHERWISE,  Inspect EVERY squad card in ALL columns (left column #1-6 and right column #7-12+, plus scrolled rows). Never skip any partially visible or 0-kill squad. Return ONLY compact JSON: {"s":[[slot,"team",["IGN1","IGN2","IGN3","IGN4"]]],"r":[[place,slot,"matchedTeamOrClanTag",["IGN1","IGN2","IGN3","IGN4"],[k1,k2,k3,k4],squadKillTotal]]}.${teamHint} MANDATORY VERIFICATION RULES: (1) ${ignRule} (2) place = exact rank integer printed beside the squad (#1 = BOOYAH/WWCD, #2, #3... up to #12+). Double-check 1 vs 7, 3 vs 8, 5 vs 6, 0 vs 8. (3) Each k in [k1,k2,k3,k4] MUST be that exact player's Eliminations/Kills column integer (0..25 ONLY — NEVER Damage, Assists, Revives, Survival Time, or Knockdowns). Explicitly read every 0 as 0. (4) squadKillTotal = integer sum of k1+k2+k3+k4 (or printed team kills total if shown). (5) slot = lobby slot number ONLY if matched from a LOBBY screenshot or Known Teams list (use 0 if unknown; NEVER copy place into slot). (6) Escape any double quotes inside IGNs and output strictly valid JSON with keys "s" and "r" only.`;
 
   const batchResults = await Promise.all(chunks.map(ch => callBatch(prompt, ch)));
   let invalidReasons = [], wrongGameFound = "";
