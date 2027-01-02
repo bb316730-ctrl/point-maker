@@ -12194,7 +12194,7 @@ async function aiWorkerScan(files, lobbyFiles) {
   }).join(", ") : "";
 
   const callBatch = async (promptText, taggedItems) => {
-    const b64List = await Promise.all(taggedItems.map(it => fileToResizedB64(it.file, 1080, 0.78)));
+    const b64List = await Promise.all(taggedItems.map(it => fileToResizedB64(it.file, 880, 0.72)));
     const parts = [{ text: promptText }];
     taggedItems.forEach((it, idx) => {
       if (b64List[idx]) {
@@ -12280,8 +12280,7 @@ async function aiWorkerScan(files, lobbyFiles) {
     const _hasResultImg = taggedItems.some(it => /RESULT|SCOREBOARD/i.test(String(it && it.kind || "")));
     const _gameTag = S.game === "bgmi" ? "bgmi" : "ff";
     const attempts = [
-      { url: POINTR_AI_WORKER + "?mode=hybrid&game=" + _gameTag + "&model=gemini-2.5-flash-lite", timeout: 14000, fast: true },
-      { url: POINTR_AI_WORKER + "?model=gemini-2.5-flash&verify=1", timeout: 16000, fast: false }
+      { url: POINTR_AI_WORKER + "?mode=hybrid&game=" + _gameTag, timeout: 25000, fast: false }
     ];
 
     let bestParsed = null;
@@ -12333,7 +12332,12 @@ async function aiWorkerScan(files, lobbyFiles) {
           dropThinking = true;
           lastErr = "AI request rejected (HTTP 400)";
         } else {
-          lastErr = `AI server error (HTTP ${res.status})`;
+          let detail = "";
+          try {
+            const ej = await res.json();
+            detail = (ej && (ej.error || ej.groq || ej.cf)) ? (" — " + String(ej.groq || ej.error || ej.cf).slice(0, 90)) : "";
+          } catch (_) {}
+          lastErr = `AI server error (HTTP ${res.status}${detail})`;
         }
       }
       if (ai < attempts.length - 1) await new Promise(r => setTimeout(r, 150));
