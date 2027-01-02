@@ -11874,7 +11874,15 @@ async function readSS(forceCloud) {
     const _fallbackWarn = (usedOnDevice && aiErr)
       ? (_isSandbox
         ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.4);color:#fbbf24;font-size:11.5px;line-height:1.4"><b>Canvas Preview Notice:</b> Cloud AI is blocked inside preview sandboxes, so offline AI ran instead. Upload <code>index.html</code> to <b>pointr-97j.pages.dev</b> for 100% accurate Fast AI scanning.</div>`
-        : `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.4);color:#fbbf24;font-size:11.5px;line-height:1.4"><b>Fast AI offline:</b> ${esc((aiErr && aiErr.message) ? aiErr.message : "Could not reach AI server")} — offline fallback used. Tap <b>Retry Fast AI</b>.</div>`)
+        : (() => {
+            try { if (aiErr) console.warn("[Pointr AI fallback]", aiErr.message || aiErr); } catch (_) {}
+            const isRate = aiErr && /429|rate limit/i.test(String(aiErr.message || ""));
+            const isSlow = aiErr && /timed out|slow network/i.test(String(aiErr.message || ""));
+            const friendly = isRate ? "AI is at peak traffic — wait 20 seconds and tap Retry Fast AI."
+              : (isSlow ? "Slow internet connection — offline scan used. Tap Retry Fast AI."
+              : "Pointr AI is temporarily busy — offline scan used. Tap Retry Fast AI.");
+            return `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.4);color:#fbbf24;font-size:11.5px;line-height:1.4"><b>Fast AI Notice:</b> ${friendly}</div>`;
+          })())
       : "";
     const _dupBanner = window.__dupScanWarn ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.45);color:#fca5a5;font-size:11.5px;line-height:1.4"><b>Duplicate Warning:</b> ${esc(window.__dupScanWarn)}</div>` : "";
     const _partBanner = (S.teams.length >= 6 && RV.length > 0 && RV.length < 3) ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.4);color:#fbbf24;font-size:11.5px;line-height:1.4"><b>Partial Scan:</b> Only ${RV.length} of ${S.teams.length} squads detected — make sure you uploaded all scrolled scoreboard screenshots.</div>` : "";
@@ -12237,10 +12245,10 @@ async function aiWorkerScan(files, lobbyFiles) {
       if (mObj) { out = tryP(mObj[1]); if (out) return out; }
       // Recover truncated JSON by trimming to the last complete row/item and auto-closing open brackets
       let cut = noTrail;
-      for (let k = 0; k < 12 && cut.length > 4; k++) {
+      for (let k = 0; k < 24 && cut.length > 4; k++) {
         const lastGood = Math.max(cut.lastIndexOf("]"), cut.lastIndexOf("}"));
         if (lastGood <= 0) break;
-        const cand = cut.slice(0, lastGood + 1).replace(/,\s*$/, "");
+        let cand = cut.slice(0, lastGood + 1).replace(/,\s*$/, "");
         const stack = [];
         let inStr = false, escCh = false;
         for (let i = 0; i < cand.length; i++) {
@@ -12253,6 +12261,7 @@ async function aiWorkerScan(files, lobbyFiles) {
           else if (ch === "[") stack.push("]");
           else if ((ch === "}" || ch === "]") && stack.length && stack[stack.length - 1] === ch) stack.pop();
         }
+        if (inStr) cand += '"';
         const closed = cand + stack.reverse().join("");
         out = tryP(closed.replace(/,\s*([\]}])/g, "$1"));
         if (out) return out;
